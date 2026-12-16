@@ -37,11 +37,16 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $webText = Get-Content -LiteralPath 'data/src/WebApp.ps1' -Raw
-          $scripts = [regex]::Matches($webText, '(?is)<script\b[^>]*>(.*?)</script>')
-          if ($scripts.Count -ne 1) { throw "Expected one browser script block, found $($scripts.Count)." }
+          # Build the same HTML that WebServer serves. Checking WebApp.ps1's
+          # raw placeholder would only validate the literal PLACEHOLDER_JS token.
+          . .\data\src\WebApp.ps1
+          $webHtml = Get-WebAppHtml
+          $scripts = [regex]::Matches($webHtml, '(?is)<script\b[^>]*>(.*?)</script>')
+          if ($scripts.Count -ne 1) { throw "Expected one generated browser script block, found $($scripts.Count)." }
+          $browserScript = $scripts[0].Groups[1].Value
+          if ($browserScript -match 'PLACEHOLDER_JS') { throw 'The generated HTML still contains the browser-script placeholder.' }
           $scriptPath = Join-Path $env:RUNNER_TEMP 'game-icons-studio-webapp.js'
-          [System.IO.File]::WriteAllText($scriptPath, $scripts[0].Groups[1].Value, [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::WriteAllText($scriptPath, $browserScript, [System.Text.UTF8Encoding]::new($false))
           node --check $scriptPath
           if ($LASTEXITCODE -ne 0) { throw 'Browser JavaScript syntax check failed.' }
 
