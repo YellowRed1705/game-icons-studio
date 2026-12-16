@@ -1,5 +1,5 @@
 # ============================================================
-#  Main.ps1 - Game Icons Studio (v6.53)
+#  Main.ps1 - Game Icons Studio (v6.54)
 #  Menu: Full Auto | Smart Auto | Manual | Selected Files Only
 #        Revision | Manual Search | Rebuild | Cache
 # ============================================================
@@ -25,8 +25,6 @@ if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
 . (Join-Path $ScriptDir 'ShortcutTools.ps1')
 . (Join-Path $ScriptDir 'SteamGridDB.ps1')
 . (Join-Path $ScriptDir 'IconTools.ps1')
-. (Join-Path $ScriptDir 'FlagBadges.ps1')
-. (Join-Path $ScriptDir 'FlagManager.ps1')
 . (Join-Path $ScriptDir 'ExplorerRefresh.ps1')
 . (Join-Path $ScriptDir 'IconBackup.ps1')
 . (Join-Path $ScriptDir 'Maintenance.ps1')
@@ -39,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
 function Show-Banner {
     Write-Host ''
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
-    Write-Host '   GAME ICONS STUDIO  v6.53' -ForegroundColor Cyan
+    Write-Host '   GAME ICONS STUDIO  v6.54' -ForegroundColor Cyan
     Write-Host '   Game and app icons, with safe restore history.' -ForegroundColor Gray
     Write-Host '   Find game covers and app icons. Modernize your shortcuts.' -ForegroundColor DarkGray
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
@@ -500,10 +498,6 @@ function Invoke-ApplyPipeline {
     $usePlaceholders = [bool]$Ctx.Settings.PlaceholderCovers
     $style = $Ctx.Style
 
-    # Flag-manager jobs already contain a lossless source copy of the current
-    # shortcut icon. Do not reapply the app-wide cover styling to that source.
-    # The badge itself is composited by the shared ICO renderer.
-
     # ---------- Build the download queue ----------
     $downloadQueue = New-Object System.Collections.Generic.List[object]
     foreach ($key in @($Resolutions.Keys)) {
@@ -663,12 +657,6 @@ function Invoke-ApplyPipeline {
         $stagingIcoPath = Join-Path $Ctx.CacheDir ('.ico-stage-' + [guid]::NewGuid().ToString('N') + '.tmp')
         try {
             $contain = ($r.Kind -eq 'logo')
-            $buildCorner = [int]$style.CornerRadiusPercent
-            $buildBorder = [int]$style.BorderWidthPercent
-            $buildBorderColor = [string]$style.BorderColor
-            $buildShadow = [bool]$style.ShadowEnabled
-            if ($r.FlagManager) { $buildCorner = 0; $buildBorder = 0; $buildShadow = $false }
-            $flagBadge = $r.FlagBadge
             if ($r.Placeholder) {
                 $safe = Get-SafeFileName -Name $name
                 $pngPath = Join-Path $Ctx.CacheDir ($safe + '_placeholder.png')
@@ -676,23 +664,21 @@ function Invoke-ApplyPipeline {
                 $convertParams = @{
                     SourcePath = $pngPath
                     OutputPath = $stagingIcoPath
-                    CornerRadiusPercent = $buildCorner
-                    BorderWidthPercent = $buildBorder
-                    BorderColor = $buildBorderColor
-                    ShadowEnabled = $buildShadow
-                    FlagBadge = $flagBadge
+                    CornerRadiusPercent = $style.CornerRadiusPercent
+                    BorderWidthPercent = $style.BorderWidthPercent
+                    BorderColor = $style.BorderColor
+                    ShadowEnabled = $style.ShadowEnabled
                 }
                 $null = ConvertTo-Ico @convertParams
             } else {
                 $convertParams = @{
                     SourcePath = $r.RawPath
                     OutputPath = $stagingIcoPath
-                    CornerRadiusPercent = $buildCorner
-                    BorderWidthPercent = $buildBorder
-                    BorderColor = $buildBorderColor
-                    ShadowEnabled = $buildShadow
+                    CornerRadiusPercent = $style.CornerRadiusPercent
+                    BorderWidthPercent = $style.BorderWidthPercent
+                    BorderColor = $style.BorderColor
+                    ShadowEnabled = $style.ShadowEnabled
                     Contain = $contain
-                    FlagBadge = $flagBadge
                 }
                 $null = ConvertTo-Ico @convertParams
             }
