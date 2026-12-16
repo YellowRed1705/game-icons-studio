@@ -252,7 +252,8 @@ function New-StyledBitmap {
         [int]$BorderWidthPercent = 0,
         [string]$BorderColor = '#FFFFFF',
         [bool]$ShadowEnabled = $false,
-        [bool]$Contain = $false
+        [bool]$Contain = $false,
+        $FlagBadge = $null
     )
 
     $side = [Math]::Min($Source.Width, $Source.Height)
@@ -318,6 +319,10 @@ function New-StyledBitmap {
             $pen.Dispose()
         }
 
+        if ($null -ne $FlagBadge -and [bool]$FlagBadge.enabled) {
+            Draw-FlagBadgeOverlay -Graphics $g -CanvasSize $Size -Settings $FlagBadge
+        }
+
         $clipPath.Dispose()
     } finally {
         $g.Dispose()
@@ -339,12 +344,13 @@ function ConvertTo-Ico {
         [int]$BorderWidthPercent = 0,
         [string]$BorderColor = '#FFFFFF',
         [bool]$ShadowEnabled = $false,
-        [bool]$Contain = $false
+        [bool]$Contain = $false,
+        $FlagBadge = $null
     )
 
     if (-not (Test-Path $SourcePath)) { throw "Source image not found: $SourcePath" }
 
-    if (Test-IsIcoFile -Path $SourcePath) {
+    if ((Test-IsIcoFile -Path $SourcePath) -and ($null -eq $FlagBadge -or -not [bool]$FlagBadge.enabled)) {
         Copy-Item -Path $SourcePath -Destination $OutputPath -Force
         return $OutputPath
     }
@@ -361,7 +367,8 @@ function ConvertTo-Ico {
                 -BorderWidthPercent $BorderWidthPercent `
                 -BorderColor $BorderColor `
                 -ShadowEnabled $ShadowEnabled `
-                -Contain $Contain
+                -Contain $Contain `
+                -FlagBadge $FlagBadge
             try {
                 $ms = New-Object System.IO.MemoryStream
                 $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
