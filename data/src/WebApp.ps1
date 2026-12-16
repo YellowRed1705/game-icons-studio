@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.52) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.53) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  home with 3 big actions -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.52</title>
+<title>Game Icons Studio v6.53</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -1946,6 +1946,14 @@ function applyLang() {
   var t = i18n[currentLang] || i18n.en;
   var screen = screenI18n[currentLang] || screenI18n.en;
   var el = function(id) { return document.getElementById(id); };
+  // applyLang owns this helper because this scope updates the global settings controls.
+  // The similar helper inside applyScreenLanguage is intentionally local to that function.
+  var many = function(selector, values) {
+    var nodes = document.querySelectorAll(selector);
+    (values || []).forEach(function(value,index) {
+      if (nodes[index] && typeof value === 'string') nodes[index].textContent = value;
+    });
+  };
 
   var languageSwitcher = el('languageSwitcher');
   if (languageSwitcher) {
