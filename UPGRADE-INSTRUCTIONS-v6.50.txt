@@ -1,0 +1,27 @@
+Game Icons Studio v6.50 — Upgrade Instructions
+
+1. Close Game Icons Studio and its browser tab.
+2. Download Game-Icons-Studio-v6.50-Upgrade.zip from the GitHub v6.50 release.
+3. Extract the ZIP directly over your existing Game Icons Studio folder. Allow Windows to replace the application files.
+4. Double-click Game Icons Studio.bat to launch v6.50.
+
+Your existing settings, SteamGridDB API key in browser localStorage, Cache, Icons, saved artwork choices, History and Restore Points remain in place. The upgrade archive does not include or overwrite those personal files.
+
+Flag Badges
+
+- Open the Flag Badges action from the Home screen.
+- Choose the folder containing your Windows game shortcuts (.lnk).
+- Select the games to update. Each shortcut has its own country flag selector.
+- Customize the shared badge shape, corner position, size, opacity, edge inset, outline width/colour and soft shadow.
+- The default is Claude's supplied design: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, fine white ring and soft shadow.
+- Apply / Update selected writes the badge into a real multi-size Windows ICO.
+- Remove badges from selected restores the saved unbadged artwork.
+- Every apply/removal operation uses the existing Restore Point / Undo system.
+
+Flag artwork is bundled and drawn locally. The Flag Badges workflow does not need a SteamGridDB API key or internet access to render flags.
+
+Notes
+
+- This feature edits shortcut icons only. It does not modify installed game files, executable files, game data or launch arguments.
+- The source artwork is saved under Cache/FlagBadgeSources so future edits do not stack a new flag on top of an old flag.
+- If Windows Explorer does not refresh immediately, press F5 in the target folder.
