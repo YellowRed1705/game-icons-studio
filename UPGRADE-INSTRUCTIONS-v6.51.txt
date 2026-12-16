@@ -1,0 +1,19 @@
+Game Icons Studio v6.51 — Upgrade Instructions
+
+CRITICAL FIX: v6.51 repairs the browser JavaScript error introduced in v6.50 that made all UI buttons unresponsive.
+
+Upgrade from v6.50
+
+1. Close Game Icons Studio and its browser tab.
+2. Download Game-Icons-Studio-v6.51-Upgrade.zip from the v6.51 GitHub Release.
+3. Extract the ZIP directly over your existing Game Icons Studio folder.
+4. Allow Windows to replace the application files.
+5. Launch Game Icons Studio.bat again.
+
+Your personal data remains in place. The upgrade overlay does not include or overwrite your browser profile, local settings, Cache, Icons, artwork choices, history or restore points.
+
+Flag Badges
+
+The Flag Badges feature from v6.50 is retained. Once v6.51 is installed, the other buttons and the Flag Badges controls should work normally.
+
+If you still see the old interface, close the browser tab and restart the BAT launcher so it serves the updated WebApp.ps1.
