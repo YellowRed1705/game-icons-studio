@@ -124,9 +124,8 @@ function Get-FlagManagerItems {
             $record=@{SourcePng=$source;HasBadge=$false;Settings=$null;UpdatedAt=''}
             $state[$key]=$record
         }
-        $previewSettings=$null
-        if($record.HasBadge -and $record.Settings){$previewSettings=@{enabled=$true}+$record.Settings}
-        $preview=Get-FlagBadgePreviewDataUrl -SourcePng $source -Settings $previewSettings
+        $previewBytes=[System.IO.File]::ReadAllBytes($source)
+        $preview='data:image/png;base64,'+[Convert]::ToBase64String($previewBytes)
         $items.Add([PSCustomObject]@{
             Index=($items.Count)
             Name=[string]$shortcut.Name
