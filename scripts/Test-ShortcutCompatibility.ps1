@@ -150,7 +150,7 @@ foreach ($token in @('function Draw-FlagBadgeOverlay','FlagBadgeRenderer','funct
         throw "Flag badge rendering/manager contract is missing: $token"
     }
 }
-foreach ($token in @('data-home="8"','id="step-flags"','function startFlagManager()','function renderFlagItems()','function applyFlagBadges(remove)','function updateFlagBadgePreview()','countryByIndex','flagShape','flagOpacity','flagShadow')) {
+foreach ($token in @('id="flagBadgeHomeBtn"','id="step-flags"','function startFlagManager()','function renderFlagItems()','function applyFlagBadges(remove)','function updateFlagBadgePreview()','countryByIndex','flagShape','flagOpacity','flagShadow')) {
     if (-not $webAppText.Contains($token)) { throw "Flag Badges browser UI is missing: $token" }
 }
 foreach ($token in @("'/api/flag-scan'","'/api/flag-apply'",'FlagManagerItems','FlagManagerFolder')) {
