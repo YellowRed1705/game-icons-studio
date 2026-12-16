@@ -48,6 +48,8 @@ jobs:
           if ($webHtml -notmatch 'id="flagNavBtn"[^>]*onclick="startFlagManager\(\)"') { throw 'The persistent Add Flags navigation button is missing.' }
           if ($webHtml -notmatch 'id="reviewFlagBtn"[^>]*onclick="startFlagManager\(\)"') { throw 'The Review screen Add Flags button is missing.' }
           if ($webHtml -notmatch '#reviewGrid \.review-tile-meta') { throw 'The aligned Review card layout styles are missing.' }
+          if ($browserScript -notmatch 'var el = function\(id\) \{ return document\.getElementById\(id\); \};\s*// applyLang owns this helper') { throw 'The applyLang() many() helper is missing or outside the correct scope.' }
+          if ($browserScript -notmatch "many\('#backupRetention option', screen\.retentionOptions\)") { throw 'The backup retention language update is missing.' }
           if ($browserScript -notmatch 'function returnFromFlagManager\(') { throw 'Flag manager return navigation is missing.' }
           $scriptPath = Join-Path $env:RUNNER_TEMP 'game-icons-studio-webapp.js'
           [System.IO.File]::WriteAllText($scriptPath, $browserScript, [System.Text.UTF8Encoding]::new($false))
