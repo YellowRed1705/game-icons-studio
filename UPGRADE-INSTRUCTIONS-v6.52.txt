@@ -1,0 +1,26 @@
+Game Icons Studio v6.52 — Upgrade Instructions
+
+WHAT'S NEW
+- The Review screen now uses consistent square artwork frames and fixed-height title areas.
+- Every Change Game button is aligned at the bottom of its card.
+- Add Flags is now available in the top toolbar and directly on the Review screen.
+- Leaving the Flag Badges manager returns you to the screen you opened it from.
+
+UPGRADE FROM v6.51
+1. Close Game Icons Studio and its browser tab.
+2. Download Game-Icons-Studio-v6.52-Upgrade.zip from the v6.52 GitHub Release.
+3. Extract the ZIP directly over your existing Game Icons Studio folder.
+4. Allow Windows to replace the application files.
+5. Launch Game Icons Studio.bat again.
+
+Your personal data remains in place. The upgrade overlay does not include or overwrite local settings, browser profile data, Cache, Icons, artwork choices, history or restore points.
+
+FLAG BADGES
+- Click "🏳 Add Flags" in the top toolbar, or use the button on the Review screen.
+- Choose the folder containing the existing game shortcuts you want to badge.
+- Select the shortcuts, choose each country flag and adjust the badge appearance.
+- Use Apply / Update selected to write the badges into the shortcut icons.
+- Back returns to the screen that opened the Flag Badges manager.
+
+TROUBLESHOOTING
+If the old interface remains visible, close its browser tab and restart Game Icons Studio.bat so the updated local web app is served.
