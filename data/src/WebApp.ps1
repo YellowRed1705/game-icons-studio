@@ -677,17 +677,13 @@ function Get-WebAppHtml {
         <div class="t">Shortcuts Only</div>
         <div class="d">Legacy mode. Scan only existing Windows .lnk shortcuts in a folder.</div>
       </button>
-      <button class="home-btn" data-home="8" onclick="startFlagManager()">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M4 5h16v14H4z"/><circle cx="12" cy="12" r="5"/><path d="M12 7c-2 2-2 8 0 10M7 12h10"/></svg>
-        <div class="t">Flag Badges</div>
-        <div class="d">Add customizable country flags to existing game shortcut icons.</div>
-      </button>
     </div>
     <div class="home-tools">
       <button class="ghost tool-btn" onclick="quickReapply()" title="Re-apply your last saved choices">&#8635; Quick re-apply</button>
       <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
       <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
       <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
+      <button class="ghost tool-btn" id="flagBadgeHomeBtn" onclick="startFlagManager()" title="Add country badges to existing game icons">🏳 Flag Badges</button>
     </div>
     <div class="kbd-hint"><b>&larr; &rarr;</b> move &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
   </div>
@@ -1943,10 +1939,7 @@ function applyLang() {
       homeBtns[7].querySelector('.t').textContent = t.btnShortcutsOnly || i18n.en.btnShortcutsOnly;
       homeBtns[7].querySelector('.d').textContent = t.descShortcutsOnly || i18n.en.descShortcutsOnly;
     }
-    if (homeBtns.length >= 9) {
-      homeBtns[8].querySelector('.t').textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
-      homeBtns[8].querySelector('.d').textContent = t.descFlagBadges || i18n.en.descFlagBadges;
-    }
+
   }
 
   if (el('flagManagerTitle')) el('flagManagerTitle').textContent = t.flagTitle || i18n.en.flagTitle;
@@ -1973,6 +1966,7 @@ function applyLang() {
     toolBtns[1].textContent = t.btnUndoLast || i18n.en.btnUndoLast;
     toolBtns[2].textContent = t.btnHistory;
     toolBtns[3].textContent = t.btnUndo;
+    if (toolBtns.length >= 5) toolBtns[4].textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
   }
   if (el('chooseLocalImageBtn')) el('chooseLocalImageBtn').textContent = '📁 ' + t.chooseLocalImage;
   if (el('backupTitle')) el('backupTitle').textContent = t.backupTitle;
