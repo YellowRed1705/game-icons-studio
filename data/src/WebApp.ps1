@@ -2429,6 +2429,26 @@ function flagEmoji(code){
   code=String(code||'TR').toUpperCase();
   return String.fromCodePoint.apply(null,code.split('').map(function(ch){return 127397+ch.charCodeAt(0);}));
 }
+function loadFlagBadgePreferences(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem('gis-flag-badge-settings')||'null');}catch(e){}
+  if(!saved)return;
+  var fields={shape:'flagShape',position:'flagPosition',sizePercent:'flagSize',opacity:'flagOpacity',offsetPercent:'flagInset',borderWidthPercent:'flagBorderWidth',borderColor:'flagBorderColor',shadow:'flagShadow'};
+  Object.keys(fields).forEach(function(key){
+    var el=document.getElementById(fields[key]);if(!el||typeof saved[key]==='undefined')return;
+    if(el.type==='checkbox')el.checked=!!saved[key];else el.value=String(saved[key]);
+  });
+}
+function saveFlagBadgePreferences(){
+  try{
+    localStorage.setItem('gis-flag-badge-settings',JSON.stringify({
+      shape:$('flagShape').value,position:$('flagPosition').value,sizePercent:+$('flagSize').value,
+      opacity:+$('flagOpacity').value,offsetPercent:+$('flagInset').value,
+      borderWidthPercent:+$('flagBorderWidth').value,borderColor:$('flagBorderColor').value,
+      shadow:!!$('flagShadow').checked
+    }));
+  }catch(e){}
+}
 function startFlagManager(){
   var flagTexts = i18n[currentLang] || i18n.en;
   setLoading(flagTexts.flagLoading,flagTexts.flagChoose,null);
@@ -2436,6 +2456,7 @@ function startFlagManager(){
     pollDialog(function(res){
       if(!res.ok||!res.folder){goHome();return;}
       flagManagerState.folder=res.folder;
+      loadFlagBadgePreferences();
       setLoading(statusText('flagLoading'),res.folder,null);
       api('/api/flag-scan',{folder:res.folder}).then(function(result){
         if(!result||!result.ok){
@@ -2498,6 +2519,7 @@ function selectAllFlagItems(value){
   renderFlagItems();
 }
 function updateFlagBadgePreview(){
+  saveFlagBadgePreferences();
   var size=+$('flagSize').value,opacity=+$('flagOpacity').value,inset=+$('flagInset').value,border=+$('flagBorderWidth').value;
   var shape=$('flagShape').value,position=$('flagPosition').value,color=$('flagBorderColor').value,shadow=$('flagShadow').checked;
   $('flagSizeValue').textContent=size+'%';$('flagOpacityValue').textContent=opacity+'%';$('flagInsetValue').textContent=inset+'%';$('flagBorderValue').textContent=border.toFixed(1)+'%';
