@@ -87,7 +87,7 @@ function New-FlagManagerSourcePng {
 }
 
 function Get-FlagBadgePreviewDataUrl {
-    param([Parameter(Mandatory)][string]$SourcePng,[hashtable]$Settings)
+    param([Parameter(Mandatory)][string]$SourcePng,$Settings=$null)
     $image=$null;$bitmap=$null;$stream=$null
     try{
         $image=[System.Drawing.Image]::FromFile($SourcePng)
@@ -124,8 +124,7 @@ function Get-FlagManagerItems {
             $record=@{SourcePng=$source;HasBadge=$false;Settings=$null;UpdatedAt=''}
             $state[$key]=$record
         }
-        $previewBytes = [System.IO.File]::ReadAllBytes($source)
-        $preview = 'data:image/png;base64,' + [Convert]::ToBase64String($previewBytes)
+        $preview = Get-FlagBadgePreviewDataUrl -SourcePng $source -Settings $null
         $country = 'TR'
         if ($record.Settings -and $record.Settings.country) { $country = [string]$record.Settings.country }
         $items.Add([PSCustomObject]@{
