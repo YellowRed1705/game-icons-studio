@@ -23,6 +23,10 @@
 
 - Adds the `System.Drawing.Primitives` compile reference required by newer Windows PowerShell/.NET runner images when building the bundled flag renderer.
 
+## Compatibility fix
+
+- Adds an optional `System.Private.Windows.GdiPlus` reference for .NET 10 Windows runners while retaining Windows PowerShell 5.1 compatibility.
+
 ## Upgrade
 
 - Full package: `Game-Icons-Studio-v6.50.zip`.
