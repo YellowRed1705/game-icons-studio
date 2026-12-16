@@ -2457,7 +2457,7 @@ function startFlagManager(){
       if(!res.ok||!res.folder){goHome();return;}
       flagManagerState.folder=res.folder;
       loadFlagBadgePreferences();
-      setLoading(statusText('flagLoading'),res.folder,null);
+      setLoading(flagTexts.flagLoading,res.folder,null);
       api('/api/flag-scan',{folder:res.folder}).then(function(result){
         if(!result||!result.ok){
           goHome();
