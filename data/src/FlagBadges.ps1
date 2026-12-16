@@ -144,7 +144,19 @@ namespace GIS {
     }
 }
 '@
-    Add-Type -TypeDefinition $flagRendererSource -ReferencedAssemblies @([System.Drawing.Bitmap].Assembly.Location,[System.Drawing.Color].Assembly.Location) -ErrorAction Stop
+    $flagRendererReferences = New-Object System.Collections.Generic.List[string]
+    $flagRendererReferences.Add([System.Drawing.Bitmap].Assembly.Location)
+    $flagRendererReferences.Add([System.Drawing.Color].Assembly.Location)
+    # .NET 10 forwards parts of GDI+ to a separate implementation assembly.
+    # It is not present on the .NET Framework used by Windows PowerShell 5.1.
+    try {
+        $gdiPlusImplementation = [System.Reflection.Assembly]::Load('System.Private.Windows.GdiPlus')
+        if ($gdiPlusImplementation -and -not [string]::IsNullOrWhiteSpace($gdiPlusImplementation.Location)) {
+            $flagRendererReferences.Add($gdiPlusImplementation.Location)
+        }
+    } catch { }
+    $flagRendererReferences = @($flagRendererReferences | Select-Object -Unique)
+    Add-Type -TypeDefinition $flagRendererSource -ReferencedAssemblies $flagRendererReferences -ErrorAction Stop
 }
 
 function Draw-FlagBadgeOverlay {
