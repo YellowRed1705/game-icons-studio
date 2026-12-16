@@ -144,7 +144,7 @@ namespace GIS {
     }
 }
 '@
-    Add-Type -TypeDefinition $flagRendererSource -ReferencedAssemblies @([System.Drawing.Bitmap].Assembly.Location) -ErrorAction Stop
+    Add-Type -TypeDefinition $flagRendererSource -ReferencedAssemblies @([System.Drawing.Bitmap].Assembly.Location,[System.Drawing.Color].Assembly.Location) -ErrorAction Stop
 }
 
 function Draw-FlagBadgeOverlay {
