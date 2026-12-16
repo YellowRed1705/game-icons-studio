@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.52
+# Game Icons Studio v6.53
 
 ### From generic icons to a game shelf.
 
@@ -59,7 +59,17 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.52
+## What's new in v6.30–v6.53
+
+<details open>
+<summary><strong>v6.53 — Flag Badges runtime fix</strong></summary>
+
+- Fixes a JavaScript scope error in `applyLang()`: its call to `many()` now has a helper in the correct scope.
+- Flag Badges scanning can now finish and return to the flag manager without the `many is not defined` alert.
+- Adds a release regression check for the helper declaration inside `applyLang()`, in addition to syntax validation and Windows shortcut tests.
+
+</details>
+
 
 <details open>
 <summary><strong>v6.52 — aligned Review cards and easier Flag Badges access</strong></summary>
