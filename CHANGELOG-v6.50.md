@@ -19,6 +19,10 @@
 - Keeps the per-game country selection available while selecting and applying several shortcuts.
 - Adds English, Turkish and Arabic labels for the new workflow.
 
+## Compatibility fix
+
+- Adds the `System.Drawing.Primitives` compile reference required by newer Windows PowerShell/.NET runner images when building the bundled flag renderer.
+
 ## Upgrade
 
 - Full package: `Game-Icons-Studio-v6.50.zip`.
