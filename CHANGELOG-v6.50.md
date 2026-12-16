@@ -27,6 +27,10 @@
 
 - Adds an optional `System.Private.Windows.GdiPlus` reference for .NET 10 Windows runners while retaining Windows PowerShell 5.1 compatibility.
 
+## Compatibility fix
+
+- Adds the optional `System.Private.Windows.Core` reference used by the .NET 10 GDI+ implementation.
+
 ## Upgrade
 
 - Full package: `Game-Icons-Studio-v6.50.zip`.
