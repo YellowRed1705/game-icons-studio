@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.53
+# Game Icons Studio v6.54
 
 ### From generic icons to a game shelf.
 
@@ -51,7 +51,6 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🔎 **Image search shortcuts** — open Google Images or Yandex Images for additional options.
 - 🖼️ **Use your own artwork** — select an image from disk, drag and drop it, paste it with Ctrl+V, or load it from an image URL.
 - ✨ **High-quality Windows icons** — convert artwork into multi-size `.ico` files.
-- 🇹🇷 **Flag Badges** — add 20 built-in country flags to existing game shortcuts. Customize each game's flag, badge shape, corner position, size, opacity, edge inset, outline color/width and soft shadow. Changes are rendered into the real multi-size ICO, backed up with Restore Points, and can be removed later.
 - 📁 **Folder icons** — customize folder icons through Windows `desktop.ini`.
 - ↩️ **One-click Undo** — restore the latest saved icon transaction, including restoring converted `.url` sources and removing newly generated shortcut links.
 - 🛠️ **Broken-icon repair** — inspect shortcut ICO references, relink valid saved ICOs, rebuild from cached artwork when possible, and refresh the Windows icon cache.
@@ -59,10 +58,21 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.53
+## What's new in v6.30–v6.54
 
 <details open>
-<summary><strong>v6.53 — Flag Badges runtime fix</strong></summary>
+<summary><strong>v6.54 — retire Flag Badges and restore the original icon pipeline</strong></summary>
+
+- Removes the Flag Badges experiment from the running application: no badge manager, rendering modules, browser controls, server endpoints or special ICO pipeline.
+- Restores the original shortcut/icon conversion flow and keeps the independent Review grid alignment improvements.
+- Fixes the `many is not defined` runtime error by defining the helper in the scope that calls it.
+- Adds regression checks for the retired feature, the EN/TR/AR language selector and Review card alignment.
+
+</details>
+
+
+<details open>
+<summary><strong>v6.53 — archived runtime hotfix for the subsequently retired Flag Badges experiment</strong></summary>
 
 - Fixes a JavaScript scope error in `applyLang()`: its call to `many()` now has a helper in the correct scope.
 - Flag Badges scanning can now finish and return to the flag manager without the `many is not defined` alert.
@@ -72,12 +82,9 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 
 
 <details open>
-<summary><strong>v6.52 — aligned Review cards and easier Flag Badges access</strong></summary>
+<summary><strong>v6.52 — aligned Review cards</strong></summary>
 
 - Rebuilds the Review screen as a balanced responsive grid. Every tile uses the same square artwork slot and fixed-height title area, and each **Change Game** button sits at the bottom of its card.
-- Makes **🏳 Add Flags** available from the persistent top toolbar and directly from Review, instead of hiding Flag Badges only among the Home screen's secondary tools.
-- Returns to the screen that opened Flag Badges, including Review, when the flag manager is closed or its folder picker is cancelled.
-- Keeps the existing per-shortcut flag selection, appearance controls, icon-source backups and Restore Point integration.
 
 </details>
 
