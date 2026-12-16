@@ -248,6 +248,8 @@ function Start-IconWebApp {
         ScanInventoryFolder = ''
         ScanInventoryMode = ''
         ScanInventory = @()
+        FlagManagerItems = @()
+        FlagManagerFolder = ''
     }
 
     # Serve until quit. Use async GetContext so we can poll Q key.
@@ -337,6 +339,59 @@ function Invoke-WebRoute {
             Send-HttpFile -Context $Context -FilePath $assetPath -ContentType $ct
         } else {
             Send-HttpResponse -Context $Context -Body '' -StatusCode 404
+        }
+        return
+    }
+
+    if ($path -eq '/api/flag-scan' -and $method -eq 'POST') {
+        $bodyText = Read-RequestBody -Context $Context
+        $body = $null
+        try { $body = $bodyText | ConvertFrom-Json } catch { }
+        $folder = if ($body -and $body.folder) { [string]$body.folder } else { '' }
+        if ([string]::IsNullOrWhiteSpace($folder) -or -not (Test-Path -LiteralPath $folder -PathType Container)) {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'Select a valid game shortcuts folder.' })
+            return
+        }
+        try {
+            $result = Get-FlagManagerItems -Folder $folder -Root $Session.Root -CacheDir $Session.Ctx.CacheDir
+            $Session.FlagManagerItems = @($result.Items)
+            $Session.FlagManagerFolder = [string]$result.Folder
+            $items = @($result.Items | ForEach-Object {
+                @{ index = [int]$_.Index; name = [string]$_.Name; preview = [string]$_.Preview; hasBadge = [bool]$_.HasBadge; country = [string]$_.Country }
+            })
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $true; folder = $folder; total = [int]$result.Total; skipped = [int]$result.Skipped; items = $items })
+        } catch {
+            Write-Log "Flag badge scan failed: $($_.Exception.Message)" 'ERROR' $true
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message }) -StatusCode 500
+        }
+        return
+    }
+
+    if ($path -eq '/api/flag-apply' -and $method -eq 'POST') {
+        $bodyText = Read-RequestBody -Context $Context
+        $body = $null
+        try { $body = $bodyText | ConvertFrom-Json } catch { }
+        $indices = @()
+        if ($body -and $body.indices) { $indices = @($body.indices | ForEach-Object { [int]$_ }) }
+        if ($indices.Count -eq 0) {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'Select at least one shortcut.' })
+            return
+        }
+        if (@($Session.FlagManagerItems).Count -eq 0) {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'Scan a shortcut folder first.' })
+            return
+        }
+        $settings = if ($body -and $body.settings) { $body.settings } else { $null }
+        if ($null -eq $settings) {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'Badge settings are missing.' })
+            return
+        }
+        try {
+            $result = Invoke-FlagBadgeApply -Session $Session -Indices $indices -Settings $settings -Remove:([bool]($body.remove))
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe $result)
+        } catch {
+            Write-Log "Flag badge apply failed: $($_.Exception.Message)" 'ERROR' $true
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message }) -StatusCode 500
         }
         return
     }
