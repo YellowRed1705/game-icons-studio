@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.51) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.52) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  home with 3 big actions -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.51</title>
+<title>Game Icons Studio v6.52</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -277,8 +277,52 @@ function Get-WebAppHtml {
   .tile.sel { border-color:var(--accent); }
   .tile.focus { border-color:var(--accent2); }
 
-  /* Review grid: fills the card, scrolls with the page (no inner frame) */
-  #reviewGrid { max-height:none; overflow:visible; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); }
+  /* Review grid: equal-width cards, identical content slots and bottom-aligned actions. */
+  #reviewGrid {
+    max-height:none; overflow:visible;
+    grid-template-columns:repeat(auto-fill,minmax(116px,1fr));
+    gap:14px; align-items:stretch;
+  }
+  #reviewGrid .rev-tile {
+    display:flex; flex-direction:column; align-items:stretch;
+    min-width:0; min-height:232px; height:100%; padding:8px;
+    background:var(--panel2); border:1px solid var(--line);
+    border-radius:12px; text-align:left;
+  }
+  #reviewGrid .review-cover-frame {
+    width:100%; aspect-ratio:1; flex:0 0 auto; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:8px; background:var(--panel);
+  }
+  #reviewGrid .review-cover-frame img {
+    display:block; width:100%; height:100%; object-fit:cover; border-radius:0;
+  }
+  #reviewGrid .review-cover-placeholder {
+    display:flex; align-items:center; justify-content:center;
+    width:100%; height:100%; padding:8px; overflow:hidden;
+    color:#fff; text-align:center; font-size:.76rem; line-height:1.2;
+    overflow-wrap:anywhere; word-break:break-word;
+    background:linear-gradient(135deg,#2b3550,#141821);
+  }
+  #reviewGrid .review-tile-meta {
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    width:100%; height:64px; min-height:64px; padding-top:7px;
+    text-align:center; overflow:hidden;
+  }
+  #reviewGrid .review-tile-title {
+    width:100%; font-size:.76rem; line-height:1.2; font-weight:650;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
+  }
+  #reviewGrid .review-tile-sub {
+    width:100%; color:var(--muted); font-size:.7rem; line-height:1.2;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
+  }
+  #reviewGrid .review-change-game {
+    width:100%; min-height:34px; margin-top:auto; padding:7px 6px;
+    font-size:.72rem; line-height:1.15; align-self:stretch;
+  }
   #reviewGrid .rev-tile img,
   #reviewGrid .rev-tile > div:first-child { transition:opacity .15s ease, filter .15s ease; }
   #reviewGrid .rev-tile:hover { transform:translateY(-2px); }
@@ -290,6 +334,12 @@ function Get-WebAppHtml {
     content:'\2713 selected'; position:absolute; top:8px; left:8px; z-index:3;
     background:var(--accent); color:#fff; font-size:.7rem; font-weight:600;
     padding:2px 8px; border-radius:99px; }
+  #reviewGrid .rev-tile:focus-visible { outline:3px solid var(--accent2); outline-offset:2px; }
+  @media(max-width:620px){
+    #reviewGrid { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:10px; }
+    #reviewGrid .rev-tile { min-height:218px; padding:6px; }
+    #reviewGrid .review-tile-meta { height:60px; min-height:60px; }
+  }
   .review-list { overflow-y:auto; max-height:54vh; display:flex; flex-direction:column; gap:10px; }
   .review-item { display:flex; align-items:center; gap:14px; background:var(--panel2);
     border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
@@ -302,7 +352,7 @@ function Get-WebAppHtml {
     padding:18px 24px; text-align:center; min-width:120px; }
   .stat .n { font-size:1.9rem; font-weight:700; }
   .stat .l { color:var(--muted); font-size:.82rem; margin-top:4px; }
-  #reviewGrid .rev-tile, #detailGrid .rev-tile {
+  #detailGrid .rev-tile {
     content-visibility:auto; contain-intrinsic-size:160px;
   }
   .rev-tile { position:relative; }
@@ -550,6 +600,7 @@ function Get-WebAppHtml {
     <button type="button" class="lang-option" data-lang="ar" onclick="toggleLang()" title="العربية"><svg class="lang-flag" viewBox="0 0 60 30" role="img" aria-label="Saudi Arabian flag"><rect width="60" height="30" rx="2" fill="#006C35"/><text x="30" y="12.2" text-anchor="middle" direction="rtl" font-family="Tahoma,Arial,sans-serif" font-size="5.1" font-weight="700" fill="#fff">لا إله إلا الله محمد رسول الله</text><path d="M14 19h31" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M44.5 17.8l2 1.2-2 1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AR</span></button>
   </div>
   <button class="iconbtn" id="homeBtn" onclick="goHome()" title="Home">&#8962; Home</button>
+  <button class="iconbtn flag-nav-btn" id="flagNavBtn" type="button" onclick="startFlagManager()" title="Add country flags to shortcut icons">🏳 Add Flags</button>
   <button class="iconbtn" id="aboutBtn" onclick="showAbout()" title="What is GIS?">&#10067; What is GIS</button>
   <button class="iconbtn" id="summaryBtn" onclick="returnToSummary()" title="Back to your results summary" style="display:none;">&#8617; Summary</button>
   <button class="iconbtn zoombtn" onclick="zoomOut()" title="Smaller (-)">&minus;</button>
@@ -730,7 +781,7 @@ function Get-WebAppHtml {
       </div>
     </div>
     <div class="flag-manager-actions">
-      <button class="ghost" onclick="goHome()" id="flagBackBtn">Back to Home</button>
+      <button class="ghost" onclick="returnFromFlagManager()" id="flagBackBtn">Back</button>
       <button class="ghost g-warn" onclick="applyFlagBadges(true)" id="flagRemoveBtn">Remove badges from selected</button>
       <button class="big-btn btn-good" onclick="applyFlagBadges(false)" id="flagApplyBtn">Apply / Update selected</button>
     </div>
@@ -1012,6 +1063,7 @@ function Get-WebAppHtml {
       <button class="big-btn btn-good" id="finishBtn" data-nav onclick="applyAll()">FINISH! (Apply all changes)</button>
       <button class="ghost g-warn" id="changeBtn" data-nav onclick="changeSelected()">Change these icons</button>
       <button class="ghost g-bad" data-nav onclick="goHome()">Start over</button>
+      <button class="ghost" id="reviewFlagBtn" data-nav type="button" onclick="startFlagManager()">🏳 Add Flags</button>
     </div>
     <div class="footer-nav"><button class="back-btn" onclick="goBack()">&larr; Back</button></div>
   </div>
@@ -1115,11 +1167,11 @@ var i18n = {
     langBtn: "🌐 English",
     homeSubtitle: "اعثر على أغلفة الألعاب وأيقونات التطبيقات وطوّر اختصاراتك.",
 
-    btnFlagBadges:"شارات الأعلام", descFlagBadges:"أضف أعلام الدول القابلة للتخصيص إلى أيقونات اختصارات الألعاب الحالية.",
+    btnFlagBadges:"🏳 أضف الأعلام", descFlagBadges:"أضف أعلام الدول القابلة للتخصيص إلى أيقونات اختصارات الألعاب الحالية.",
     flagTitle:"شارات الأعلام", flagSubtitle:"أضف شارة دولة صغيرة إلى أيقونات الاختصارات الحالية. لن يتم تعديل ملفات الألعاب الأصلية.",
     flagSettingsTitle:"مظهر الشارة", flagShape:"الشكل", flagPosition:"الموضع", flagSize:"حجم الشارة", flagOpacity:"العتامة", flagInset:"المسافة عن الحافة", flagBorder:"سماكة الإطار", flagBorderColor:"لون الإطار", flagShadow:"ظل ناعم",
     flagDefault:"الإعداد الافتراضي يطابق تصميم Claude: علم تركي دائري أسفل اليمين، حجم 15.5%، عتامة 66%، هامش 5%، حلقة بيضاء رفيعة وظل ناعم.",
-    flagSelectAll:"تحديد الكل", flagClear:"مسح", flagApply:"تطبيق / تحديث المحدد", flagRemove:"إزالة الشارات من المحدد", flagBack:"العودة إلى الرئيسية",
+    flagSelectAll:"تحديد الكل", flagClear:"مسح", flagApply:"تطبيق / تحديث المحدد", flagRemove:"إزالة الشارات من المحدد", flagBack:"العودة إلى الشاشة السابقة",
     flagLoading:"جارٍ فحص اختصارات الألعاب…", flagNoItems:"لم يتم العثور على اختصارات .lnk ذات أيقونات قابلة للقراءة في هذا المجلد.", flagCount:"{0} اختصار · {1} يحمل شارة بالفعل · {2} عنصر تم تخطيه", flagChoose:"اختر مجلداً للفحص.", flagApplied:"تم تحديث {0} اختصار.", flagRemoved:"تمت إزالة الشارات من {0} اختصار.", flagError:"تعذر تطبيق شارات الأعلام.", flagApplying:"جارٍ تطبيق شارات الأعلام…", flagRemoving:"جارٍ إزالة شارات الأعلام…",
     btnShortcuts: "مجلد مكتبة الألعاب",
     descShortcuts: "موصى به. افحص ملفات .lnk و.url وروابط Steam وEpic وUbisoft وملفات EXE وROM، وأنشئ اختصارات Windows قابلة للتشغيل.",
@@ -1225,11 +1277,11 @@ var i18n = {
     langBtn: "🌐 عربي",
     homeSubtitle: "Find game covers and app icons. Modernize your shortcuts.",
 
-    btnFlagBadges:"Flag Badges", descFlagBadges:"Add customizable country flags to existing game shortcut icons.",
+    btnFlagBadges:"🏳 Add Flags", descFlagBadges:"Add customizable country flags to existing game shortcut icons.",
     flagTitle:"Flag Badges", flagSubtitle:"Add a small country badge to existing shortcut icons. Original game files are not modified.",
     flagSettingsTitle:"Badge appearance", flagShape:"Shape", flagPosition:"Position", flagSize:"Badge size", flagOpacity:"Opacity", flagInset:"Edge inset", flagBorder:"Outline width", flagBorderColor:"Outline color", flagShadow:"Soft shadow",
     flagDefault:"Default matches Claude's design: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, fine white ring and soft shadow.",
-    flagSelectAll:"Select all", flagClear:"Clear", flagApply:"Apply / Update selected", flagRemove:"Remove badges from selected", flagBack:"Back to Home",
+    flagSelectAll:"Select all", flagClear:"Clear", flagApply:"Apply / Update selected", flagRemove:"Remove badges from selected", flagBack:"Back to previous screen",
     flagLoading:"Scanning game shortcuts…", flagNoItems:"No .lnk shortcuts with readable icons were found in this folder.", flagCount:"{0} shortcuts · {1} already badged · {2} skipped", flagChoose:"Choose a folder to scan.", flagApplied:"Updated {0} shortcut(s).", flagRemoved:"Removed badges from {0} shortcut(s).", flagError:"Could not apply flag badges.", flagApplying:"Applying flag badges…", flagRemoving:"Removing flag badges…",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Recommended. Scan .lnk, .url, Steam/Epic/Ubisoft links, EXE files and emulator ROMs. Build working Windows shortcuts and match game art.",
@@ -1335,11 +1387,11 @@ var i18n = {
     langBtn: "Dil",
     homeSubtitle: "Game cover ve app icon'larını bul. Shortcut'larını modernleştir.",
 
-    btnFlagBadges:"Flag Badges", descFlagBadges:"Mevcut oyun Shortcut ikonlarına kişiselleştirilebilir ülke bayrakları ekle.",
+    btnFlagBadges:"🏳 Bayrak Ekle", descFlagBadges:"Mevcut oyun Shortcut ikonlarına kişiselleştirilebilir ülke bayrakları ekle.",
     flagTitle:"Flag Badges", flagSubtitle:"Mevcut Shortcut ikonlarına küçük bir ülke rozeti ekle. Orijinal oyun dosyaları değiştirilmez.",
     flagSettingsTitle:"Rozet görünümü", flagShape:"Şekil", flagPosition:"Konum", flagSize:"Rozet boyutu", flagOpacity:"Opaklık", flagInset:"Kenar boşluğu", flagBorder:"Çerçeve kalınlığı", flagBorderColor:"Çerçeve rengi", flagShadow:"Yumuşak gölge",
     flagDefault:"Varsayılan Claude tasarımıyla aynı: dairesel Türk bayrağı, sağ alt köşe, %15,5 boyut, %66 opaklık, %5 kenar boşluğu, ince beyaz halka ve yumuşak gölge.",
-    flagSelectAll:"Tümünü seç", flagClear:"Temizle", flagApply:"Seçililere uygula / güncelle", flagRemove:"Seçililerden bayrakları kaldır", flagBack:"Ana sayfaya dön",
+    flagSelectAll:"Tümünü seç", flagClear:"Temizle", flagApply:"Seçililere uygula / güncelle", flagRemove:"Seçililerden bayrakları kaldır", flagBack:"Önceki ekrana dön",
     flagLoading:"Oyun Shortcut'ları taranıyor…", flagNoItems:"Bu klasörde okunabilir ikonlara sahip .lnk Shortcut bulunamadı.", flagCount:"{0} Shortcut · {1} tanesi zaten bayraklı · {2} öğe atlandı", flagChoose:"Taramak için bir klasör seç.", flagApplied:"{0} Shortcut güncellendi.", flagRemoved:"{0} Shortcut üzerindeki bayrak kaldırıldı.", flagError:"Bayraklar uygulanamadı.", flagApplying:"Bayraklar uygulanıyor…", flagRemoving:"Bayraklar kaldırılıyor…",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Önerilen. Klasördeki .lnk ve .url dosyalarını, Steam/Epic/Ubisoft linklerini, EXE dosyalarını ve emulator ROM'larını tara. Çalışan Windows Shortcut'ları oluştur ve uygun Game Artwork eşleştir.",
@@ -1942,6 +1994,8 @@ function applyLang() {
 
   }
 
+  if (el('flagNavBtn')) el('flagNavBtn').textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
+  if (el('reviewFlagBtn')) el('reviewFlagBtn').textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
   if (el('flagManagerTitle')) el('flagManagerTitle').textContent = t.flagTitle || i18n.en.flagTitle;
   if (el('flagManagerSubtitle')) el('flagManagerSubtitle').textContent = t.flagSubtitle || i18n.en.flagSubtitle;
   if (el('flagSettingsTitle')) el('flagSettingsTitle').textContent = t.flagSettingsTitle || i18n.en.flagSettingsTitle;
@@ -2419,7 +2473,7 @@ function api(path, body){
     .then(function(r){ return r.json(); });
 }
 
-var flagManagerState={folder:'',items:[],busy:false};
+var flagManagerState={folder:'',items:[],busy:false,returnStep:'step-home'};
 var flagCountryOptions=[
   ['TR','Turkey'],['US','United States'],['GB','United Kingdom'],['DE','Germany'],['FR','France'],['IT','Italy'],['ES','Spain'],['PT','Portugal'],
   ['JP','Japan'],['CN','China'],['KR','South Korea'],['UA','Ukraine'],['PL','Poland'],['NL','Netherlands'],['BR','Brazil'],['CA','Canada'],
@@ -2449,18 +2503,25 @@ function saveFlagBadgePreferences(){
     }));
   }catch(e){}
 }
+function returnFromFlagManager(){
+  var target=flagManagerState.returnStep||'step-home';
+  if($(target)){show(target);return;}
+  goHome();
+}
 function startFlagManager(){
+  var activeCard=document.querySelector('main > .card:not(.hidden)');
+  if(activeCard&&activeCard.id&&activeCard.id!=='step-flags')flagManagerState.returnStep=activeCard.id;
   var flagTexts = i18n[currentLang] || i18n.en;
   setLoading(flagTexts.flagLoading,flagTexts.flagChoose,null);
   api('/api/browse-folder',{lang:currentLang}).then(function(){
     pollDialog(function(res){
-      if(!res.ok||!res.folder){goHome();return;}
+      if(!res.ok||!res.folder){returnFromFlagManager();return;}
       flagManagerState.folder=res.folder;
       loadFlagBadgePreferences();
       setLoading(flagTexts.flagLoading,res.folder,null);
       api('/api/flag-scan',{folder:res.folder}).then(function(result){
         if(!result||!result.ok){
-          goHome();
+          returnFromFlagManager();
           alert((result&&result.error)||i18n[currentLang].flagError);
           return;
         }
@@ -2475,9 +2536,9 @@ function startFlagManager(){
         show('step-flags');
         updateFlagBadgePreview();
         applyLang();
-      }).catch(function(err){goHome();alert(err.message||i18n[currentLang].flagError);});
+      }).catch(function(err){returnFromFlagManager();alert(err.message||i18n[currentLang].flagError);});
     });
-  }).catch(function(err){goHome();alert(err.message||i18n[currentLang].flagError);});
+  }).catch(function(err){returnFromFlagManager();alert(err.message||i18n[currentLang].flagError);});
 }
 function renderFlagItems(){
   var grid=$('flagManagerGrid');if(!grid)return;
@@ -3715,14 +3776,39 @@ function goReview(){
     el.className = 'tile rev-tile' + (state.reviewSelected[i] ? ' picked' : '');
     el.tabIndex = 0;
     el.dataset.search = (it.name + ' ' + (sec?sec.gameName:'')).toLowerCase();
-    var img = cover
-      ? '<img src="'+cover.thumb+'" loading="lazy">'
-      : '<div style="width:100%;aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#2b3550,#141821);display:flex;align-items:center;justify-content:center;color:#fff;font-size:.8rem;text-align:center;padding:8px;word-break:break-word;">'+it.name+'</div>';
     var itemIsProgramIcon = !!(state.scanIconSearchOnly || it.iconSearchOnly);
     var previewLabel = sec ? sec.gameName : (itemIsProgramIcon ? statusText('notAutoMatched') : statusText('placeholderLabel'));
-    el.innerHTML = img +
-      '<div style="font-size:.78rem;margin-top:6px;text-align:center;">'+it.name+
-      '<div style="color:var(--muted)">'+previewLabel+'</div></div>';
+
+    var coverFrame = document.createElement('div');
+    coverFrame.className = 'review-cover-frame';
+    if (cover) {
+      var coverImage = document.createElement('img');
+      coverImage.src = cover.thumb;
+      coverImage.alt = it.name;
+      coverImage.loading = 'lazy';
+      coverFrame.appendChild(coverImage);
+    } else {
+      var placeholder = document.createElement('div');
+      placeholder.className = 'review-cover-placeholder';
+      placeholder.textContent = it.name;
+      coverFrame.appendChild(placeholder);
+    }
+
+    var meta = document.createElement('div');
+    meta.className = 'review-tile-meta';
+    var title = document.createElement('div');
+    title.className = 'review-tile-title';
+    title.textContent = it.name;
+    title.title = it.name;
+    var subtitle = document.createElement('div');
+    subtitle.className = 'review-tile-sub';
+    subtitle.textContent = previewLabel;
+    subtitle.title = previewLabel;
+    meta.appendChild(title);
+    meta.appendChild(subtitle);
+    el.appendChild(coverFrame);
+    el.appendChild(meta);
+    el.setAttribute('aria-label',it.name+'. '+previewLabel+'. Press Enter to select.');
     // Click anywhere on the tile to toggle selection for changing.
     el.onclick = function(){ toggleReviewSelect(i, el); };
     el.onkeydown = function(e){ if (e.key==='Enter'){ toggleReviewSelect(i, el); } };
