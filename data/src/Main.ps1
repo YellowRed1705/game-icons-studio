@@ -687,11 +687,12 @@ function Invoke-ApplyPipeline {
                 $convertParams = @{
                     SourcePath = $r.RawPath
                     OutputPath = $stagingIcoPath
-                    CornerRadiusPercent = $style.CornerRadiusPercent
-                    BorderWidthPercent = $style.BorderWidthPercent
-                    BorderColor = $style.BorderColor
-                    ShadowEnabled = $style.ShadowEnabled
+                    CornerRadiusPercent = $buildCorner
+                    BorderWidthPercent = $buildBorder
+                    BorderColor = $buildBorderColor
+                    ShadowEnabled = $buildShadow
                     Contain = $contain
+                    FlagBadge = $flagBadge
                 }
                 $null = ConvertTo-Ico @convertParams
             }
