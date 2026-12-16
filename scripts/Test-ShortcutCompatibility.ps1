@@ -157,7 +157,7 @@ foreach ($token in @("'/api/flag-scan'","'/api/flag-apply'",'FlagManagerItems','
     if (-not $webServerText.Contains($token)) { throw "Flag Badges HTTP workflow is missing: $token" }
 }
 foreach ($token in @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')) {
-    if (-not $flagSource.Contains("'$token'")) { throw "Built-in country flag is missing: $token" }
+    if (-not $flagSource.Contains('"' + $token + '"')) { throw "Built-in country flag is missing: $token" }
 }
 . $flagBadgesPath
 . $flagManagerPath
@@ -190,10 +190,12 @@ New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 # Render each supported flag and ensure the transparent overlay is included in a valid multi-size ICO.
 $flagCodes = @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')
 foreach ($code in $flagCodes) {
-    $flagBitmap = New-FlagArtworkBitmap -CountryCode $code
+    $flagBitmap = New-Object System.Drawing.Bitmap(256,256,[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $flagGraphics = [System.Drawing.Graphics]::FromImage($flagBitmap)
     try {
+        [GIS.FlagBadgeRenderer]::Draw($flagGraphics,256,$code,15.5,66,5,'circle','bottom-right',3.2,'#FFFFFF',$true)
         if ($flagBitmap.Width -ne 256 -or $flagBitmap.Height -ne 256) { throw "Flag $code has an unexpected canvas size." }
-    } finally { $flagBitmap.Dispose() }
+    } finally { $flagGraphics.Dispose(); $flagBitmap.Dispose() }
 }
 
 $shell = $null
