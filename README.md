@@ -64,6 +64,15 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 These release notes are an addition to the original introduction above. The logo, demo, before-and-after image, and original page structure are retained.
 
 <details>
+<summary><strong>v6.51 — critical browser UI hotfix</strong></summary>
+
+- Fixes a missing-comma JavaScript syntax error in the new English, Turkish and Arabic Flag Badges translations. The error prevented the browser script from loading, which made all inline UI buttons appear unresponsive.
+- Updates the release CI to generate the same complete HTML returned by `Get-WebAppHtml` and run `node --check` against its embedded browser script. This replaces the previous placeholder-only validation.
+- Keeps all v6.50 Flag Badges functionality, local flag artwork, icon backups and Restore Point/Undo integration.
+
+</details>
+
+<details>
 <summary><strong>v6.50 — customizable country flag badges for existing game shortcuts</strong></summary>
 
 - Adds a dedicated **Flag Badges** workflow to the home screen. Scan an existing game-shortcuts folder and choose which icons to update; this does not require a SteamGridDB API key or a new artwork search.
