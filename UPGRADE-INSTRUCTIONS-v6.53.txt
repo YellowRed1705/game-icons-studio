@@ -1,0 +1,23 @@
+Game Icons Studio v6.53 — Upgrade Instructions
+
+CRITICAL FIX
+v6.53 fixes the "many is not defined" JavaScript error that interrupted Flag Badges after scanning shortcuts.
+
+UPGRADE FROM v6.52
+1. Close Game Icons Studio and its browser tab.
+2. Download Game-Icons-Studio-v6.53-Upgrade.zip from the v6.53 GitHub Release.
+3. Extract the ZIP directly over your existing Game Icons Studio folder.
+4. Allow Windows to replace the application files.
+5. Launch Game Icons Studio.bat again.
+
+Your local settings, browser profile data, Cache, Icons, artwork choices, history and Restore Points are preserved.
+
+FLAG BADGES
+1. Click "🏳 Add Flags" in the top toolbar or on the Review screen.
+2. Select the folder containing your existing game shortcuts.
+3. Select the shortcuts and choose each country's flag.
+4. Adjust the badge appearance and press Apply / Update selected.
+5. Back returns to the screen that opened the Flag Badges manager.
+
+TROUBLESHOOTING
+Close any old browser tab and restart Game Icons Studio.bat so the updated local web app is served.
