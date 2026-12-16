@@ -1124,7 +1124,7 @@ var i18n = {
     flagSettingsTitle:"مظهر الشارة", flagShape:"الشكل", flagPosition:"الموضع", flagSize:"حجم الشارة", flagOpacity:"العتامة", flagInset:"المسافة عن الحافة", flagBorder:"سماكة الإطار", flagBorderColor:"لون الإطار", flagShadow:"ظل ناعم",
     flagDefault:"الإعداد الافتراضي يطابق تصميم Claude: علم تركي دائري أسفل اليمين، حجم 15.5%، عتامة 66%، هامش 5%، حلقة بيضاء رفيعة وظل ناعم.",
     flagSelectAll:"تحديد الكل", flagClear:"مسح", flagApply:"تطبيق / تحديث المحدد", flagRemove:"إزالة الشارات من المحدد", flagBack:"العودة إلى الرئيسية",
-    flagLoading:"جارٍ فحص اختصارات الألعاب…", flagNoItems:"لم يتم العثور على اختصارات .lnk ذات أيقونات قابلة للقراءة في هذا المجلد.", flagCount:"{0} اختصار · {1} يحمل شارة بالفعل · {2} عنصر تم تخطيه", flagChoose:"اختر مجلداً للفحص.", flagApplied:"تم تحديث {0} اختصار.", flagRemoved:"تمت إزالة الشارات من {0} اختصار.", flagError:"تعذر تطبيق شارات الأعلام."
+    flagLoading:"جارٍ فحص اختصارات الألعاب…", flagNoItems:"لم يتم العثور على اختصارات .lnk ذات أيقونات قابلة للقراءة في هذا المجلد.", flagCount:"{0} اختصار · {1} يحمل شارة بالفعل · {2} عنصر تم تخطيه", flagChoose:"اختر مجلداً للفحص.", flagApplied:"تم تحديث {0} اختصار.", flagRemoved:"تمت إزالة الشارات من {0} اختصار.", flagError:"تعذر تطبيق شارات الأعلام.", flagApplying:"جارٍ تطبيق شارات الأعلام…", flagRemoving:"جارٍ إزالة شارات الأعلام…"
     btnShortcuts: "مجلد مكتبة الألعاب",
     descShortcuts: "موصى به. افحص ملفات .lnk و.url وروابط Steam وEpic وUbisoft وملفات EXE وROM، وأنشئ اختصارات Windows قابلة للتشغيل.",
     btnShortcutsOnly: "الاختصارات فقط",
@@ -1234,7 +1234,7 @@ var i18n = {
     flagSettingsTitle:"Badge appearance", flagShape:"Shape", flagPosition:"Position", flagSize:"Badge size", flagOpacity:"Opacity", flagInset:"Edge inset", flagBorder:"Outline width", flagBorderColor:"Outline color", flagShadow:"Soft shadow",
     flagDefault:"Default matches Claude's design: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, fine white ring and soft shadow.",
     flagSelectAll:"Select all", flagClear:"Clear", flagApply:"Apply / Update selected", flagRemove:"Remove badges from selected", flagBack:"Back to Home",
-    flagLoading:"Scanning game shortcuts…", flagNoItems:"No .lnk shortcuts with readable icons were found in this folder.", flagCount:"{0} shortcuts · {1} already badged · {2} skipped", flagChoose:"Choose a folder to scan.", flagApplied:"Updated {0} shortcut(s).", flagRemoved:"Removed badges from {0} shortcut(s).", flagError:"Could not apply flag badges."
+    flagLoading:"Scanning game shortcuts…", flagNoItems:"No .lnk shortcuts with readable icons were found in this folder.", flagCount:"{0} shortcuts · {1} already badged · {2} skipped", flagChoose:"Choose a folder to scan.", flagApplied:"Updated {0} shortcut(s).", flagRemoved:"Removed badges from {0} shortcut(s).", flagError:"Could not apply flag badges.", flagApplying:"Applying flag badges…", flagRemoving:"Removing flag badges…"
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Recommended. Scan .lnk, .url, Steam/Epic/Ubisoft links, EXE files and emulator ROMs. Build working Windows shortcuts and match game art.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -1344,7 +1344,7 @@ var i18n = {
     flagSettingsTitle:"Rozet görünümü", flagShape:"Şekil", flagPosition:"Konum", flagSize:"Rozet boyutu", flagOpacity:"Opaklık", flagInset:"Kenar boşluğu", flagBorder:"Çerçeve kalınlığı", flagBorderColor:"Çerçeve rengi", flagShadow:"Yumuşak gölge",
     flagDefault:"Varsayılan Claude tasarımıyla aynı: dairesel Türk bayrağı, sağ alt köşe, %15,5 boyut, %66 opaklık, %5 kenar boşluğu, ince beyaz halka ve yumuşak gölge.",
     flagSelectAll:"Tümünü seç", flagClear:"Temizle", flagApply:"Seçililere uygula / güncelle", flagRemove:"Seçililerden bayrakları kaldır", flagBack:"Ana sayfaya dön",
-    flagLoading:"Oyun Shortcut'ları taranıyor…", flagNoItems:"Bu klasörde okunabilir ikonlara sahip .lnk Shortcut bulunamadı.", flagCount:"{0} Shortcut · {1} tanesi zaten bayraklı · {2} öğe atlandı", flagChoose:"Taramak için bir klasör seç.", flagApplied:"{0} Shortcut güncellendi.", flagRemoved:"{0} Shortcut üzerindeki bayrak kaldırıldı.", flagError:"Bayraklar uygulanamadı."
+    flagLoading:"Oyun Shortcut'ları taranıyor…", flagNoItems:"Bu klasörde okunabilir ikonlara sahip .lnk Shortcut bulunamadı.", flagCount:"{0} Shortcut · {1} tanesi zaten bayraklı · {2} öğe atlandı", flagChoose:"Taramak için bir klasör seç.", flagApplied:"{0} Shortcut güncellendi.", flagRemoved:"{0} Shortcut üzerindeki bayrak kaldırıldı.", flagError:"Bayraklar uygulanamadı.", flagApplying:"Bayraklar uygulanıyor…", flagRemoving:"Bayraklar kaldırılıyor…"
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Önerilen. Klasördeki .lnk ve .url dosyalarını, Steam/Epic/Ubisoft linklerini, EXE dosyalarını ve emulator ROM'larını tara. Çalışan Windows Shortcut'ları oluştur ve uygun Game Artwork eşleştir.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -2436,7 +2436,8 @@ function flagEmoji(code){
   return String.fromCodePoint.apply(null,code.split('').map(function(ch){return 127397+ch.charCodeAt(0);}));
 }
 function startFlagManager(){
-  setLoading(statusText('flagLoading'),statusText('flagChoose'),null);
+  var flagTexts = i18n[currentLang] || i18n.en;
+  setLoading(flagTexts.flagLoading,flagTexts.flagChoose,null);
   api('/api/browse-folder',{lang:currentLang}).then(function(){
     pollDialog(function(res){
       if(!res.ok||!res.folder){goHome();return;}
@@ -2532,8 +2533,9 @@ function applyFlagBadges(remove){
     shadow:!!$('flagShadow').checked
   };
   flagManagerState.busy=true;
-  var loadingText=remove?'Removing flag badges…':'Applying flag badges…';
-  setLoading(loadingText,'Creating a restore point, rendering ICOs and updating shortcuts.',null);
+  var flagTexts = i18n[currentLang] || i18n.en;
+  var loadingText = remove ? flagTexts.flagRemoving : flagTexts.flagApplying;
+  setLoading(loadingText,flagTexts.flagSubtitle,null);
   api('/api/flag-apply',{indices:selected.map(function(x){return x.index;}),settings:settings,remove:!!remove}).then(function(res){
     flagManagerState.busy=false;
     if(!res||!res.ok){
@@ -2542,7 +2544,7 @@ function applyFlagBadges(remove){
     selected.forEach(function(item){item.hasBadge=!remove;});
     renderFlagItems();updateFlagBadgePreview();show('step-flags');
     var t=i18n[currentLang]||i18n.en;
-    $('flagManagerStatus').textContent=remove?formatStr(t.flagRemoved,[res.updated||0]):formatStr(t.flagApplied,[res.updated||0]);
+    $('flagManagerStatus').textContent=(remove?formatStr(t.flagRemoved,[res.updated||0]):formatStr(t.flagApplied,[res.updated||0]))+(res.failed?(' · '+res.failed+' failed'):'');
     $('flagManagerCount').textContent=flagManagerState.items.length+' shortcuts · '+flagManagerState.items.filter(function(x){return x.hasBadge;}).length+' badged';
   }).catch(function(err){
     flagManagerState.busy=false;show('step-flags');$('flagManagerStatus').textContent=(err&&err.message)||i18n[currentLang].flagError;
