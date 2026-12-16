@@ -45,12 +45,25 @@ jobs:
           if ($scripts.Count -ne 1) { throw "Expected one generated browser script block, found $($scripts.Count)." }
           $browserScript = $scripts[0].Groups[1].Value
           if ($browserScript -match 'PLACEHOLDER_JS') { throw 'The generated HTML still contains the browser-script placeholder.' }
-          if ($webHtml -notmatch 'id="flagNavBtn"[^>]*onclick="startFlagManager\(\)"') { throw 'The persistent Add Flags navigation button is missing.' }
-          if ($webHtml -notmatch 'id="reviewFlagBtn"[^>]*onclick="startFlagManager\(\)"') { throw 'The Review screen Add Flags button is missing.' }
           if ($webHtml -notmatch '#reviewGrid \.review-tile-meta') { throw 'The aligned Review card layout styles are missing.' }
-          if ($browserScript -notmatch 'var el = function\(id\) \{ return document\.getElementById\(id\); \};\s*// applyLang owns this helper') { throw 'The applyLang() many() helper is missing or outside the correct scope.' }
-          if ($browserScript -notmatch "many\('#backupRetention option', screen\.retentionOptions\)") { throw 'The backup retention language update is missing.' }
-          if ($browserScript -notmatch 'function returnFromFlagManager\(') { throw 'Flag manager return navigation is missing.' }
+          $mainSource = Get-Content -LiteralPath '.\data\src\Main.ps1' -Raw
+          $iconToolsSource = Get-Content -LiteralPath '.\data\src\IconTools.ps1' -Raw
+          $webServerSource = Get-Content -LiteralPath '.\data\src\WebServer.ps1' -Raw
+          $webAppSource = Get-Content -LiteralPath '.\data\src\WebApp.ps1' -Raw
+          foreach ($source in @($mainSource,$iconToolsSource,$webServerSource,$webAppSource)) {
+            if ($source -match 'FlagBadge|FlagManager|flagBadge|flagManager|flag-scan|flag-apply|flag-badges\.json') {
+              throw 'Retired Flag Badges integration was found in active runtime code.'
+            }
+          }
+          foreach ($retiredPath in @('.\data\src\FlagBadges.ps1','.\data\src\FlagManager.ps1')) {
+            if (Test-Path -LiteralPath $retiredPath) { throw "Retired runtime module still exists: $retiredPath" }
+          }
+          $applyLangMatch = [regex]::Match($browserScript,'(?s)function applyLang\(\)\s*\{(.*?)\n\}\s*\nfunction applyScreenLanguage')
+          if (-not $applyLangMatch.Success -or
+              $applyLangMatch.Groups[1].Value.IndexOf('var many = function(selector, values)',[StringComparison]::Ordinal) -lt 0 -or
+              $applyLangMatch.Groups[1].Value.IndexOf("many('#backupRetention option'",[StringComparison]::Ordinal) -lt 0) {
+            throw 'applyLang() many() helper is not in the function scope that calls it.'
+          }
           $scriptPath = Join-Path $env:RUNNER_TEMP 'game-icons-studio-webapp.js'
           [System.IO.File]::WriteAllText($scriptPath, $browserScript, [System.Text.UTF8Encoding]::new($false))
           node --check $scriptPath
