@@ -135,6 +135,34 @@ $iconToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\
 foreach ($token in @('function New-StyledBitmap','function ConvertTo-Ico','New-RoundedRectPath','CornerRadiusPercent','BorderWidthPercent','ShadowEnabled')) {
     if (-not $iconToolsText.Contains($token)) { throw "Shared ICO shape/style pipeline is missing: $token" }
 }
+
+# Flag Badges regression: UI/server wiring, built-in flags, rendering and ICO packaging.
+$flagBadgesPath = Join-Path $PSScriptRoot '..\data\src\FlagBadges.ps1'
+$flagManagerPath = Join-Path $PSScriptRoot '..\data\src\FlagManager.ps1'
+if (-not (Test-Path -LiteralPath $flagBadgesPath) -or -not (Test-Path -LiteralPath $flagManagerPath)) {
+    throw 'Flag Badges runtime modules are missing from the release.'
+}
+$webServerText = Get-Content -LiteralPath $webServerPath -Raw
+foreach ($token in @('function Draw-FlagBadgeOverlay','FlagBadgeRenderer','function Invoke-FlagBadgeApply','function Get-FlagManagerItems')) {
+    $flagSource = Get-Content -LiteralPath $flagBadgesPath -Raw
+    $managerSource = Get-Content -LiteralPath $flagManagerPath -Raw
+    if (-not ($flagSource.Contains($token) -or $managerSource.Contains($token))) {
+        throw "Flag badge rendering/manager contract is missing: $token"
+    }
+}
+foreach ($token in @('data-home="8"','id="step-flags"','function startFlagManager()','function renderFlagItems()','function applyFlagBadges(remove)','function updateFlagBadgePreview()','countryByIndex','flagShape','flagOpacity','flagShadow')) {
+    if (-not $webAppText.Contains($token)) { throw "Flag Badges browser UI is missing: $token" }
+}
+foreach ($token in @("'/api/flag-scan'","'/api/flag-apply'",'FlagManagerItems','FlagManagerFolder')) {
+    if (-not $webServerText.Contains($token)) { throw "Flag Badges HTTP workflow is missing: $token" }
+}
+foreach ($token in @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')) {
+    if (-not $flagSource.Contains("'$token'")) { throw "Built-in country flag is missing: $token" }
+}
+. $flagBadgesPath
+. $flagManagerPath
+if (-not ('GIS.FlagBadgeRenderer' -as [type])) { throw 'Flag badge drawing renderer did not compile.' }
+
 $modernDialogText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ModernDialogs.ps1') -Raw
 if ($modernDialogText -notmatch 'WatchAndMaximizeDialog\(dialogTitle, activeOwner\)' -or
     $modernDialogText -notmatch 'dialog\.Show\(activeOwner\)') {
@@ -159,9 +187,34 @@ function Get-SafeFileName {
 
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Shortcut-Compatibility-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+# Render each supported flag and ensure the transparent overlay is included in a valid multi-size ICO.
+$flagCodes = @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')
+foreach ($code in $flagCodes) {
+    $flagBitmap = New-FlagArtworkBitmap -CountryCode $code
+    try {
+        if ($flagBitmap.Width -ne 256 -or $flagBitmap.Height -ne 256) { throw "Flag $code has an unexpected canvas size." }
+    } finally { $flagBitmap.Dispose() }
+}
+
 $shell = $null
 
 try {
+    $flagSourcePng = Join-Path $testRoot 'flag-source.png'
+    $flaggedIco = Join-Path $testRoot 'flagged.ico'
+    $flagSourceBitmap = New-Object System.Drawing.Bitmap(256,256,[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $flagGraphics = [System.Drawing.Graphics]::FromImage($flagSourceBitmap)
+    try {
+        $flagGraphics.Clear([System.Drawing.Color]::FromArgb(255,35,45,65))
+        $flagSourceBitmap.Save($flagSourcePng,[System.Drawing.Imaging.ImageFormat]::Png)
+    } finally { $flagGraphics.Dispose(); $flagSourceBitmap.Dispose() }
+    $flagSettings = @{
+        enabled = $true; country = 'TR'; sizePercent = 15.5; opacity = 66; offsetPercent = 5
+        shape = 'circle'; position = 'bottom-right'; borderWidthPercent = 3.2
+        borderColor = '#FFFFFF'; shadow = $true
+    }
+    ConvertTo-Ico -SourcePath $flagSourcePng -OutputPath $flaggedIco -CornerRadiusPercent 0 -BorderWidthPercent 0 -ShadowEnabled $false -FlagBadge $flagSettings | Out-Null
+    if (-not (Test-ValidIcoFile -Path $flaggedIco)) { throw 'Flag badge overlay did not produce a valid Windows ICO.' }
+
     # Path inventory detects same-name items from their distinct full paths.
     $inventoryFolder = Join-Path $testRoot 'inventory'
     New-Item -ItemType Directory -Path $inventoryFolder -Force | Out-Null
