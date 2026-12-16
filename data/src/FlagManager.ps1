@@ -61,8 +61,8 @@ function Get-FlagSourceBitmap {
                 }finally{if($ico){try{$ico.Dispose()}catch{}}}
             } else {
                 $image=[System.Drawing.Image]::FromFile($candidate)
-                try{return New-Object System.Drawing.Bitmap($image)}
-                finally{$image.Dispose()}
+                try { $copy = New-Object System.Drawing.Bitmap($image); return $copy }
+                finally { $image.Dispose() }
             }
         }catch{Write-Log "Could not read icon source '$candidate': $($_.Exception.Message)" 'DEBUG'}
     }
@@ -124,19 +124,21 @@ function Get-FlagManagerItems {
             $record=@{SourcePng=$source;HasBadge=$false;Settings=$null;UpdatedAt=''}
             $state[$key]=$record
         }
-        $previewBytes=[System.IO.File]::ReadAllBytes($source)
-        $preview='data:image/png;base64,'+[Convert]::ToBase64String($previewBytes)
+        $previewBytes = [System.IO.File]::ReadAllBytes($source)
+        $preview = 'data:image/png;base64,' + [Convert]::ToBase64String($previewBytes)
+        $country = 'TR'
+        if ($record.Settings -and $record.Settings.country) { $country = [string]$record.Settings.country }
         $items.Add([PSCustomObject]@{
-            Index=($items.Count)
-            Name=[string]$shortcut.Name
-            Path=[string]$shortcut.Path
-            SourcePng=[string]$source
-            IconLocation=[string]$shortcut.IconLocation
-            HasBadge=[bool]$record.HasBadge
-            Country=if($record.Settings -and $record.Settings.country){[string]$record.Settings.country}else{'TR'}
-            Preview=$preview
-            NormalizedName=[string]$shortcut.NormalizedName
-            Shortcut=$shortcut
+            Index = $items.Count
+            Name = [string]$shortcut.Name
+            Path = [string]$shortcut.Path
+            SourcePng = [string]$source
+            IconLocation = [string]$shortcut.IconLocation
+            HasBadge = [bool]$record.HasBadge
+            Country = $country
+            Preview = $preview
+            NormalizedName = [string]$shortcut.NormalizedName
+            Shortcut = $shortcut
         })
     }
     # Persist original source copies immediately, so repeated badge edits never stack on top of a previous badge.
@@ -182,8 +184,11 @@ function Invoke-FlagBadgeApply {
         }
         $shortcuts.Add($copy)
         $itemSettings=$safeSettings.Clone()
-        if($Settings.countryByIndex -and $Settings.countryByIndex.PSObject.Properties.Name -contains [string]$item.Index){
-            $itemSettings.country=[string]$Settings.countryByIndex.([string]$item.Index)
+        if ($Settings.countryByIndex) {
+            $countryEntry = $Settings.countryByIndex.PSObject.Properties[[string]$item.Index]
+            if ($null -ne $countryEntry -and -not [string]::IsNullOrWhiteSpace([string]$countryEntry.Value)) {
+                $itemSettings.country = [string]$countryEntry.Value
+            }
         }
         if($Remove){$itemSettings.enabled=$false}
         $safeName=Get-SafeFileName -Name ([string]$shortcut.Name)
@@ -208,5 +213,6 @@ function Invoke-FlagBadgeApply {
     }
     Save-FlagBadgeState -Root $Session.Root -State $state
     try{Update-ExplorerIcons}catch{}
-    return @{ok=($failed -eq 0 -and $updated -gt 0);updated=$updated;failed=$failed;total=$selected.Count;message=if($Remove){"Removed badges from $updated shortcut(s)."}else{"Updated badges on $updated shortcut(s)."}}
+    $message = if ($Remove) { "Removed badges from $updated shortcut(s)." } else { "Updated badges on $updated shortcut(s)." }
+    return @{ok=($updated -gt 0 -and $failed -eq 0);partial=($updated -gt 0 -and $failed -gt 0);updated=$updated;failed=$failed;total=$selected.Count;message=$message}
 }
