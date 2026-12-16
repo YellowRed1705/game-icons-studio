@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.51
+# Game Icons Studio v6.52
 
 ### From generic icons to a game shelf.
 
@@ -59,7 +59,18 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.51
+## What's new in v6.30–v6.52
+
+<details open>
+<summary><strong>v6.52 — aligned Review cards and easier Flag Badges access</strong></summary>
+
+- Rebuilds the Review screen as a balanced responsive grid. Every tile uses the same square artwork slot and fixed-height title area, and each **Change Game** button sits at the bottom of its card.
+- Makes **🏳 Add Flags** available from the persistent top toolbar and directly from Review, instead of hiding Flag Badges only among the Home screen's secondary tools.
+- Returns to the screen that opened Flag Badges, including Review, when the flag manager is closed or its folder picker is cancelled.
+- Keeps the existing per-shortcut flag selection, appearance controls, icon-source backups and Restore Point integration.
+
+</details>
+
 
 These release notes are an addition to the original introduction above. The logo, demo, before-and-after image, and original page structure are retained.
 
