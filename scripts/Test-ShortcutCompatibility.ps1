@@ -135,34 +135,44 @@ $iconToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\
 foreach ($token in @('function New-StyledBitmap','function ConvertTo-Ico','New-RoundedRectPath','CornerRadiusPercent','BorderWidthPercent','ShadowEnabled')) {
     if (-not $iconToolsText.Contains($token)) { throw "Shared ICO shape/style pipeline is missing: $token" }
 }
-
-# Flag Badges regression: UI/server wiring, built-in flags, rendering and ICO packaging.
-$flagBadgesPath = Join-Path $PSScriptRoot '..\data\src\FlagBadges.ps1'
-$flagManagerPath = Join-Path $PSScriptRoot '..\data\src\FlagManager.ps1'
-if (-not (Test-Path -LiteralPath $flagBadgesPath) -or -not (Test-Path -LiteralPath $flagManagerPath)) {
-    throw 'Flag Badges runtime modules are missing from the release.'
-}
-$webServerText = Get-Content -LiteralPath $webServerPath -Raw
-foreach ($token in @('function Draw-FlagBadgeOverlay','FlagBadgeRenderer','function Invoke-FlagBadgeApply','function Get-FlagManagerItems')) {
-    $flagSource = Get-Content -LiteralPath $flagBadgesPath -Raw
-    $managerSource = Get-Content -LiteralPath $flagManagerPath -Raw
-    if (-not ($flagSource.Contains($token) -or $managerSource.Contains($token))) {
-        throw "Flag badge rendering/manager contract is missing: $token"
-    }
-}
-foreach ($token in @('id="flagBadgeHomeBtn"','id="step-flags"','function startFlagManager()','function renderFlagItems()','function applyFlagBadges(remove)','function updateFlagBadgePreview()','countryByIndex','flagShape','flagOpacity','flagShadow')) {
-    if (-not $webAppText.Contains($token)) { throw "Flag Badges browser UI is missing: $token" }
-}
-foreach ($token in @("'/api/flag-scan'","'/api/flag-apply'",'FlagManagerItems','FlagManagerFolder')) {
-    if (-not $webServerText.Contains($token)) { throw "Flag Badges HTTP workflow is missing: $token" }
-}
-foreach ($token in @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')) {
-    if (-not $flagSource.Contains('"' + $token + '"')) { throw "Built-in country flag is missing: $token" }
-}
 $modernDialogText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ModernDialogs.ps1') -Raw
 if ($modernDialogText -notmatch 'WatchAndMaximizeDialog\(dialogTitle, activeOwner\)' -or
     $modernDialogText -notmatch 'dialog\.Show\(activeOwner\)') {
     throw 'Native pickers must use the active owner and foreground/maximize watcher.'
+}
+
+# Retired-feature and Review-grid regression guards.
+$mainText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\Main.ps1') -Raw
+$iconToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\IconTools.ps1') -Raw
+foreach ($retiredPath in @(
+    (Join-Path $PSScriptRoot '..\data\src\FlagBadges.ps1'),
+    (Join-Path $PSScriptRoot '..\data\src\FlagManager.ps1')
+)) {
+    if (Test-Path -LiteralPath $retiredPath) { throw "Retired feature module remains in runtime: $retiredPath" }
+}
+foreach ($source in @($mainText,$iconToolsText,$webServerText,$webAppText)) {
+    foreach ($retiredToken in @('FlagBadge','FlagManager','flagBadge','flagManager','/api/flag-scan','/api/flag-apply','flag-badges.json')) {
+        if ($source.Contains($retiredToken)) { throw "Retired flag integration remains in active code: $retiredToken" }
+    }
+}
+foreach ($token in @('#reviewGrid .review-cover-frame','#reviewGrid .review-tile-meta','#reviewGrid .review-change-game','function goReview()')) {
+    if (-not $webAppText.Contains($token)) { throw "Aligned Review grid regression guard is missing: $token" }
+}
+$applyLangMatch = [regex]::Match($webAppText,'(?s)function applyLang\(\)\s*\{(.*?)\n\}\s*\nfunction applyScreenLanguage')
+if (-not $applyLangMatch.Success -or
+    $applyLangMatch.Groups[1].Value.IndexOf('var many = function(selector, values)',[StringComparison]::Ordinal) -lt 0 -or
+    $applyLangMatch.Groups[1].Value.IndexOf("many('#backupRetention option'",[StringComparison]::Ordinal) -lt 0) {
+    throw 'applyLang must define many() in its own scope before using it.'
+}
+if ($webAppText -notmatch 'data-lang="en"' -or $webAppText -notmatch 'data-lang="tr"' -or
+    $webAppText -notmatch 'data-lang="ar"' -or -not $webAppText.Contains('lang-flag')) {
+    throw 'The EN/TR/AR language selector SVG flags must remain available.'
+}
+. $webAppPath
+$generatedHtml = Get-WebAppHtml
+$generatedScripts = [regex]::Matches($generatedHtml,'(?is)<script\b[^>]*>(.*?)</script>')
+if ($generatedScripts.Count -ne 1 -or $generatedScripts[0].Groups[1].Value -match 'PLACEHOLDER_JS') {
+    throw 'Get-WebAppHtml did not return one complete browser script.'
 }
 
 function Write-Log {
@@ -180,42 +190,12 @@ function Get-SafeFileName {
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconBackup.ps1')
-. $flagBadgesPath
-. $flagManagerPath
-if (-not ('GIS.FlagBadgeRenderer' -as [type])) { throw 'Flag badge drawing renderer did not compile.' }
 
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Shortcut-Compatibility-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
-# Render each supported flag and ensure the transparent overlay is included in a valid multi-size ICO.
-$flagCodes = @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')
-foreach ($code in $flagCodes) {
-    $flagBitmap = New-Object System.Drawing.Bitmap(256,256,[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $flagGraphics = [System.Drawing.Graphics]::FromImage($flagBitmap)
-    try {
-        [GIS.FlagBadgeRenderer]::Draw($flagGraphics,256,$code,15.5,66,5,'circle','bottom-right',3.2,'#FFFFFF',$true)
-        if ($flagBitmap.Width -ne 256 -or $flagBitmap.Height -ne 256) { throw "Flag $code has an unexpected canvas size." }
-    } finally { $flagGraphics.Dispose(); $flagBitmap.Dispose() }
-}
-
 $shell = $null
 
 try {
-    $flagSourcePng = Join-Path $testRoot 'flag-source.png'
-    $flaggedIco = Join-Path $testRoot 'flagged.ico'
-    $flagSourceBitmap = New-Object System.Drawing.Bitmap(256,256,[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $flagGraphics = [System.Drawing.Graphics]::FromImage($flagSourceBitmap)
-    try {
-        $flagGraphics.Clear([System.Drawing.Color]::FromArgb(255,35,45,65))
-        $flagSourceBitmap.Save($flagSourcePng,[System.Drawing.Imaging.ImageFormat]::Png)
-    } finally { $flagGraphics.Dispose(); $flagSourceBitmap.Dispose() }
-    $flagSettings = @{
-        enabled = $true; country = 'TR'; sizePercent = 15.5; opacity = 66; offsetPercent = 5
-        shape = 'circle'; position = 'bottom-right'; borderWidthPercent = 3.2
-        borderColor = '#FFFFFF'; shadow = $true
-    }
-    ConvertTo-Ico -SourcePath $flagSourcePng -OutputPath $flaggedIco -CornerRadiusPercent 0 -BorderWidthPercent 0 -ShadowEnabled $false -FlagBadge $flagSettings | Out-Null
-    if (-not (Test-ValidIcoFile -Path $flaggedIco)) { throw 'Flag badge overlay did not produce a valid Windows ICO.' }
-
     # Path inventory detects same-name items from their distinct full paths.
     $inventoryFolder = Join-Path $testRoot 'inventory'
     New-Item -ItemType Directory -Path $inventoryFolder -Force | Out-Null
