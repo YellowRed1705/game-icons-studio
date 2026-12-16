@@ -18,3 +18,5 @@
 - Existing v6.50 users: download `Game-Icons-Studio-v6.51-Upgrade.zip` and extract it over the current program folder.
 - New users: download `Game-Icons-Studio-v6.51.zip`.
 - Existing local settings, browser profile data, artwork cache, icons, history and restore points are not included in the upgrade overlay.
+
+- The v6.51 upgrade overlay includes the complete runtime module set and preserves the existing installation's user-data folders.
