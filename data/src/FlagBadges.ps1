@@ -101,7 +101,8 @@ namespace GIS {
             GraphicsPath p=new GraphicsPath();
             if((shape??"circle")=="circle") p.AddEllipse(r);
             else if(shape=="rounded" || shape=="pill") {
-                float radius=Math.Min(r.Width,r.Height)*(shape=="pill"?.5f:.24f), d=radius*2;
+                float radius = Math.Min(r.Width, r.Height) * (shape == "pill" ? 0.5f : 0.24f);
+                float d = radius * 2;
                 p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);
                 p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();
             } else p.AddRectangle(r);
