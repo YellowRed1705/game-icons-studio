@@ -159,10 +159,6 @@ foreach ($token in @("'/api/flag-scan'","'/api/flag-apply'",'FlagManagerItems','
 foreach ($token in @('TR','US','GB','DE','FR','IT','ES','PT','JP','CN','UA','PL','NL','BR','CA','IN','AU','KR','IE','CH')) {
     if (-not $flagSource.Contains('"' + $token + '"')) { throw "Built-in country flag is missing: $token" }
 }
-. $flagBadgesPath
-. $flagManagerPath
-if (-not ('GIS.FlagBadgeRenderer' -as [type])) { throw 'Flag badge drawing renderer did not compile.' }
-
 $modernDialogText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ModernDialogs.ps1') -Raw
 if ($modernDialogText -notmatch 'WatchAndMaximizeDialog\(dialogTitle, activeOwner\)' -or
     $modernDialogText -notmatch 'dialog\.Show\(activeOwner\)') {
@@ -184,6 +180,9 @@ function Get-SafeFileName {
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconBackup.ps1')
+. $flagBadgesPath
+. $flagManagerPath
+if (-not ('GIS.FlagBadgeRenderer' -as [type])) { throw 'Flag badge drawing renderer did not compile.' }
 
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Shortcut-Compatibility-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
