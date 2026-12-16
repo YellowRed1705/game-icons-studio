@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.53) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.54) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  home with 3 big actions -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.53</title>
+<title>Game Icons Studio v6.54</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -559,31 +559,6 @@ function Get-WebAppHtml {
   html[dir="rtl"] .brand h1, html[dir="rtl"] .brand p { text-align: right; }
   html[dir="rtl"] .footer-nav { flex-direction: row-reverse; }
   html[dir="rtl"] .kbd-hint { direction: ltr; }
-
-  .flag-manager-layout { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr); gap:18px; width:100%; align-items:start; }
-  .flag-manager-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; width:100%; margin-bottom:12px; }
-  .flag-manager-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(142px,1fr)); gap:12px; width:100%; }
-  .flag-item { min-width:0; position:relative; padding:10px; border:1px solid var(--line); border-radius:13px; background:var(--panel); cursor:pointer; transition:border-color .15s,background .15s; }
-  .flag-item.selected { border-color:var(--accent2); background:color-mix(in srgb,var(--accent2) 9%,var(--panel)); }
-  .flag-item-head { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
-  .flag-item-name { font-size:.78rem; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
-  .flag-item-check { width:18px; height:18px; accent-color:var(--accent2); flex:0 0 auto; }
-  .flag-preview-frame { position:relative; width:100%; aspect-ratio:1; border-radius:9px; background:var(--panel2); overflow:hidden; }
-  .flag-preview-frame > img { display:block; width:100%; height:100%; object-fit:contain; }
-  .flag-preview-badge { position:absolute; width:15.5%; aspect-ratio:1; right:5%; bottom:5%; border-radius:50%; border:1px solid rgba(255,255,255,.85); background:rgba(214,30,42,.66); display:flex; align-items:center; justify-content:center; font-size:clamp(13px,2vw,22px); line-height:1; box-shadow:0 2px 5px rgba(0,0,0,.28); pointer-events:none; }
-  .flag-item-country { width:100%; margin-top:9px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; color:var(--text); background:var(--panel2); font:inherit; font-size:.76rem; }
-  .flag-settings-card { border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:15px; display:flex; flex-direction:column; gap:12px; }
-  .flag-setting { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px 12px; }
-  .flag-setting label { color:var(--text); font-size:.82rem; font-weight:600; }
-  .flag-setting output { color:var(--accent2); font-size:.8rem; font-variant-numeric:tabular-nums; }
-  .flag-setting input[type=range] { grid-column:1/-1; width:100%; accent-color:var(--accent2); }
-  .flag-setting select,.flag-setting input[type=color] { min-width:0; padding:7px 9px; border:1px solid var(--line); border-radius:8px; color:var(--text); background:var(--panel2); font:inherit; font-size:.8rem; }
-  .flag-setting select { grid-column:1/-1; width:100%; }
-  .flag-setting-inline { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .flag-manager-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; width:100%; margin-top:14px; }
-  .flag-manager-note { color:var(--muted); font-size:.75rem; line-height:1.5; }
-  @media(max-width:850px){.flag-manager-layout{grid-template-columns:1fr}.flag-manager-grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}}
-
 </style>
 </head>
 <body>
@@ -600,7 +575,6 @@ function Get-WebAppHtml {
     <button type="button" class="lang-option" data-lang="ar" onclick="toggleLang()" title="العربية"><svg class="lang-flag" viewBox="0 0 60 30" role="img" aria-label="Saudi Arabian flag"><rect width="60" height="30" rx="2" fill="#006C35"/><text x="30" y="12.2" text-anchor="middle" direction="rtl" font-family="Tahoma,Arial,sans-serif" font-size="5.1" font-weight="700" fill="#fff">لا إله إلا الله محمد رسول الله</text><path d="M14 19h31" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M44.5 17.8l2 1.2-2 1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AR</span></button>
   </div>
   <button class="iconbtn" id="homeBtn" onclick="goHome()" title="Home">&#8962; Home</button>
-  <button class="iconbtn flag-nav-btn" id="flagNavBtn" type="button" onclick="startFlagManager()" title="Add country flags to shortcut icons">🏳 Add Flags</button>
   <button class="iconbtn" id="aboutBtn" onclick="showAbout()" title="What is GIS?">&#10067; What is GIS</button>
   <button class="iconbtn" id="summaryBtn" onclick="returnToSummary()" title="Back to your results summary" style="display:none;">&#8617; Summary</button>
   <button class="iconbtn zoombtn" onclick="zoomOut()" title="Smaller (-)">&minus;</button>
@@ -734,58 +708,8 @@ function Get-WebAppHtml {
       <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
       <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
       <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
-      <button class="ghost tool-btn" id="flagBadgeHomeBtn" onclick="startFlagManager()" title="Add country badges to existing game icons">🏳 Flag Badges</button>
     </div>
     <div class="kbd-hint"><b>&larr; &rarr;</b> move &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
-  </div>
-
-
-  <!-- FLAG BADGE MANAGER -->
-  <div class="card hidden" id="step-flags">
-    <h2 id="flagManagerTitle">Flag Badges</h2>
-    <p class="sub" id="flagManagerSubtitle">Add a small country badge to existing shortcut icons. Original game files are not modified.</p>
-    <div class="flag-manager-toolbar">
-      <div class="sub" id="flagManagerFolder">Choose a folder to scan.</div>
-      <div class="btn-row" style="margin:0;">
-        <button class="ghost" type="button" onclick="startFlagManager()">Change folder</button>
-        <button class="ghost" type="button" onclick="selectAllFlagItems(true)" id="flagSelectAllBtn">Select all</button>
-        <button class="ghost" type="button" onclick="selectAllFlagItems(false)" id="flagSelectNoneBtn">Clear</button>
-      </div>
-    </div>
-    <div class="flag-manager-layout">
-      <div>
-        <div id="flagManagerGrid" class="flag-manager-grid"></div>
-        <p class="flag-manager-note" id="flagManagerCount" style="margin-top:10px;"></p>
-      </div>
-      <div class="flag-settings-card">
-        <h3 id="flagSettingsTitle" style="margin:0;font-size:1rem;">Badge appearance</h3>
-        <div class="flag-setting">
-          <label for="flagShape" id="flagShapeLabel">Shape</label>
-          <select id="flagShape" onchange="updateFlagBadgePreview()">
-            <option value="circle">Circle</option><option value="rounded">Rounded square</option><option value="square">Square</option><option value="pill">Pill</option>
-          </select>
-        </div>
-        <div class="flag-setting">
-          <label for="flagPosition" id="flagPositionLabel">Position</label>
-          <select id="flagPosition" onchange="updateFlagBadgePreview()">
-            <option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option>
-          </select>
-        </div>
-        <div class="flag-setting"><label for="flagSize" id="flagSizeLabel">Badge size</label><output id="flagSizeValue">15.5%</output><input id="flagSize" type="range" min="8" max="30" step="0.5" value="15.5" oninput="updateFlagBadgePreview()"></div>
-        <div class="flag-setting"><label for="flagOpacity" id="flagOpacityLabel">Opacity</label><output id="flagOpacityValue">66%</output><input id="flagOpacity" type="range" min="20" max="100" step="1" value="66" oninput="updateFlagBadgePreview()"></div>
-        <div class="flag-setting"><label for="flagInset" id="flagInsetLabel">Edge inset</label><output id="flagInsetValue">5%</output><input id="flagInset" type="range" min="1" max="12" step="0.5" value="5" oninput="updateFlagBadgePreview()"></div>
-        <div class="flag-setting"><label for="flagBorderWidth" id="flagBorderLabel">Outline width</label><output id="flagBorderValue">3.2%</output><input id="flagBorderWidth" type="range" min="0" max="8" step="0.2" value="3.2" oninput="updateFlagBadgePreview()"></div>
-        <div class="flag-setting-inline"><label for="flagBorderColor" id="flagBorderColorLabel">Outline color</label><input id="flagBorderColor" type="color" value="#ffffff" oninput="updateFlagBadgePreview()"></div>
-        <div class="flag-setting-inline"><label for="flagShadow" id="flagShadowLabel">Soft shadow</label><input id="flagShadow" type="checkbox" checked onchange="updateFlagBadgePreview()"></div>
-        <p class="flag-manager-note" id="flagDefaultNote">Default matches Claude's design: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, fine white ring and soft shadow.</p>
-      </div>
-    </div>
-    <div class="flag-manager-actions">
-      <button class="ghost" onclick="returnFromFlagManager()" id="flagBackBtn">Back</button>
-      <button class="ghost g-warn" onclick="applyFlagBadges(true)" id="flagRemoveBtn">Remove badges from selected</button>
-      <button class="big-btn btn-good" onclick="applyFlagBadges(false)" id="flagApplyBtn">Apply / Update selected</button>
-    </div>
-    <p class="sub" id="flagManagerStatus" style="min-height:1.2em;margin-top:8px;"></p>
   </div>
 
   <!-- HISTORY -->
@@ -1063,7 +987,6 @@ function Get-WebAppHtml {
       <button class="big-btn btn-good" id="finishBtn" data-nav onclick="applyAll()">FINISH! (Apply all changes)</button>
       <button class="ghost g-warn" id="changeBtn" data-nav onclick="changeSelected()">Change these icons</button>
       <button class="ghost g-bad" data-nav onclick="goHome()">Start over</button>
-      <button class="ghost" id="reviewFlagBtn" data-nav type="button" onclick="startFlagManager()">🏳 Add Flags</button>
     </div>
     <div class="footer-nav"><button class="back-btn" onclick="goBack()">&larr; Back</button></div>
   </div>
@@ -1166,13 +1089,6 @@ var i18n = {
   ar: {
     langBtn: "🌐 English",
     homeSubtitle: "اعثر على أغلفة الألعاب وأيقونات التطبيقات وطوّر اختصاراتك.",
-
-    btnFlagBadges:"🏳 أضف الأعلام", descFlagBadges:"أضف أعلام الدول القابلة للتخصيص إلى أيقونات اختصارات الألعاب الحالية.",
-    flagTitle:"شارات الأعلام", flagSubtitle:"أضف شارة دولة صغيرة إلى أيقونات الاختصارات الحالية. لن يتم تعديل ملفات الألعاب الأصلية.",
-    flagSettingsTitle:"مظهر الشارة", flagShape:"الشكل", flagPosition:"الموضع", flagSize:"حجم الشارة", flagOpacity:"العتامة", flagInset:"المسافة عن الحافة", flagBorder:"سماكة الإطار", flagBorderColor:"لون الإطار", flagShadow:"ظل ناعم",
-    flagDefault:"الإعداد الافتراضي يطابق تصميم Claude: علم تركي دائري أسفل اليمين، حجم 15.5%، عتامة 66%، هامش 5%، حلقة بيضاء رفيعة وظل ناعم.",
-    flagSelectAll:"تحديد الكل", flagClear:"مسح", flagApply:"تطبيق / تحديث المحدد", flagRemove:"إزالة الشارات من المحدد", flagBack:"العودة إلى الشاشة السابقة",
-    flagLoading:"جارٍ فحص اختصارات الألعاب…", flagNoItems:"لم يتم العثور على اختصارات .lnk ذات أيقونات قابلة للقراءة في هذا المجلد.", flagCount:"{0} اختصار · {1} يحمل شارة بالفعل · {2} عنصر تم تخطيه", flagChoose:"اختر مجلداً للفحص.", flagApplied:"تم تحديث {0} اختصار.", flagRemoved:"تمت إزالة الشارات من {0} اختصار.", flagError:"تعذر تطبيق شارات الأعلام.", flagApplying:"جارٍ تطبيق شارات الأعلام…", flagRemoving:"جارٍ إزالة شارات الأعلام…",
     btnShortcuts: "مجلد مكتبة الألعاب",
     descShortcuts: "موصى به. افحص ملفات .lnk و.url وروابط Steam وEpic وUbisoft وملفات EXE وROM، وأنشئ اختصارات Windows قابلة للتشغيل.",
     btnShortcutsOnly: "الاختصارات فقط",
@@ -1276,13 +1192,6 @@ var i18n = {
   en: {
     langBtn: "🌐 عربي",
     homeSubtitle: "Find game covers and app icons. Modernize your shortcuts.",
-
-    btnFlagBadges:"🏳 Add Flags", descFlagBadges:"Add customizable country flags to existing game shortcut icons.",
-    flagTitle:"Flag Badges", flagSubtitle:"Add a small country badge to existing shortcut icons. Original game files are not modified.",
-    flagSettingsTitle:"Badge appearance", flagShape:"Shape", flagPosition:"Position", flagSize:"Badge size", flagOpacity:"Opacity", flagInset:"Edge inset", flagBorder:"Outline width", flagBorderColor:"Outline color", flagShadow:"Soft shadow",
-    flagDefault:"Default matches Claude's design: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, fine white ring and soft shadow.",
-    flagSelectAll:"Select all", flagClear:"Clear", flagApply:"Apply / Update selected", flagRemove:"Remove badges from selected", flagBack:"Back to previous screen",
-    flagLoading:"Scanning game shortcuts…", flagNoItems:"No .lnk shortcuts with readable icons were found in this folder.", flagCount:"{0} shortcuts · {1} already badged · {2} skipped", flagChoose:"Choose a folder to scan.", flagApplied:"Updated {0} shortcut(s).", flagRemoved:"Removed badges from {0} shortcut(s).", flagError:"Could not apply flag badges.", flagApplying:"Applying flag badges…", flagRemoving:"Removing flag badges…",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Recommended. Scan .lnk, .url, Steam/Epic/Ubisoft links, EXE files and emulator ROMs. Build working Windows shortcuts and match game art.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -1386,13 +1295,6 @@ var i18n = {
   tr: {
     langBtn: "Dil",
     homeSubtitle: "Game cover ve app icon'larını bul. Shortcut'larını modernleştir.",
-
-    btnFlagBadges:"🏳 Bayrak Ekle", descFlagBadges:"Mevcut oyun Shortcut ikonlarına kişiselleştirilebilir ülke bayrakları ekle.",
-    flagTitle:"Flag Badges", flagSubtitle:"Mevcut Shortcut ikonlarına küçük bir ülke rozeti ekle. Orijinal oyun dosyaları değiştirilmez.",
-    flagSettingsTitle:"Rozet görünümü", flagShape:"Şekil", flagPosition:"Konum", flagSize:"Rozet boyutu", flagOpacity:"Opaklık", flagInset:"Kenar boşluğu", flagBorder:"Çerçeve kalınlığı", flagBorderColor:"Çerçeve rengi", flagShadow:"Yumuşak gölge",
-    flagDefault:"Varsayılan Claude tasarımıyla aynı: dairesel Türk bayrağı, sağ alt köşe, %15,5 boyut, %66 opaklık, %5 kenar boşluğu, ince beyaz halka ve yumuşak gölge.",
-    flagSelectAll:"Tümünü seç", flagClear:"Temizle", flagApply:"Seçililere uygula / güncelle", flagRemove:"Seçililerden bayrakları kaldır", flagBack:"Önceki ekrana dön",
-    flagLoading:"Oyun Shortcut'ları taranıyor…", flagNoItems:"Bu klasörde okunabilir ikonlara sahip .lnk Shortcut bulunamadı.", flagCount:"{0} Shortcut · {1} tanesi zaten bayraklı · {2} öğe atlandı", flagChoose:"Taramak için bir klasör seç.", flagApplied:"{0} Shortcut güncellendi.", flagRemoved:"{0} Shortcut üzerindeki bayrak kaldırıldı.", flagError:"Bayraklar uygulanamadı.", flagApplying:"Bayraklar uygulanıyor…", flagRemoving:"Bayraklar kaldırılıyor…",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Önerilen. Klasördeki .lnk ve .url dosyalarını, Steam/Epic/Ubisoft linklerini, EXE dosyalarını ve emulator ROM'larını tara. Çalışan Windows Shortcut'ları oluştur ve uygun Game Artwork eşleştir.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -1946,8 +1848,7 @@ function applyLang() {
   var t = i18n[currentLang] || i18n.en;
   var screen = screenI18n[currentLang] || screenI18n.en;
   var el = function(id) { return document.getElementById(id); };
-  // applyLang owns this helper because this scope updates the global settings controls.
-  // The similar helper inside applyScreenLanguage is intentionally local to that function.
+  // applyLang needs its own helper; the same helper inside applyScreenLanguage is local to that function.
   var many = function(selector, values) {
     var nodes = document.querySelectorAll(selector);
     (values || []).forEach(function(value,index) {
@@ -1999,28 +1900,7 @@ function applyLang() {
       homeBtns[7].querySelector('.t').textContent = t.btnShortcutsOnly || i18n.en.btnShortcutsOnly;
       homeBtns[7].querySelector('.d').textContent = t.descShortcutsOnly || i18n.en.descShortcutsOnly;
     }
-
   }
-
-  if (el('flagNavBtn')) el('flagNavBtn').textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
-  if (el('reviewFlagBtn')) el('reviewFlagBtn').textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
-  if (el('flagManagerTitle')) el('flagManagerTitle').textContent = t.flagTitle || i18n.en.flagTitle;
-  if (el('flagManagerSubtitle')) el('flagManagerSubtitle').textContent = t.flagSubtitle || i18n.en.flagSubtitle;
-  if (el('flagSettingsTitle')) el('flagSettingsTitle').textContent = t.flagSettingsTitle || i18n.en.flagSettingsTitle;
-  if (el('flagShapeLabel')) el('flagShapeLabel').textContent = t.flagShape || i18n.en.flagShape;
-  if (el('flagPositionLabel')) el('flagPositionLabel').textContent = t.flagPosition || i18n.en.flagPosition;
-  if (el('flagSizeLabel')) el('flagSizeLabel').textContent = t.flagSize || i18n.en.flagSize;
-  if (el('flagOpacityLabel')) el('flagOpacityLabel').textContent = t.flagOpacity || i18n.en.flagOpacity;
-  if (el('flagInsetLabel')) el('flagInsetLabel').textContent = t.flagInset || i18n.en.flagInset;
-  if (el('flagBorderLabel')) el('flagBorderLabel').textContent = t.flagBorder || i18n.en.flagBorder;
-  if (el('flagBorderColorLabel')) el('flagBorderColorLabel').textContent = t.flagBorderColor || i18n.en.flagBorderColor;
-  if (el('flagShadowLabel')) el('flagShadowLabel').textContent = t.flagShadow || i18n.en.flagShadow;
-  if (el('flagDefaultNote')) el('flagDefaultNote').textContent = t.flagDefault || i18n.en.flagDefault;
-  if (el('flagSelectAllBtn')) el('flagSelectAllBtn').textContent = t.flagSelectAll || i18n.en.flagSelectAll;
-  if (el('flagSelectNoneBtn')) el('flagSelectNoneBtn').textContent = t.flagClear || i18n.en.flagClear;
-  if (el('flagApplyBtn')) el('flagApplyBtn').textContent = t.flagApply || i18n.en.flagApply;
-  if (el('flagRemoveBtn')) el('flagRemoveBtn').textContent = t.flagRemove || i18n.en.flagRemove;
-  if (el('flagBackBtn')) el('flagBackBtn').textContent = t.flagBack || i18n.en.flagBack;
 
   var toolBtns = document.querySelectorAll('.tool-btn');
   if(toolBtns.length >= 4) {
@@ -2028,7 +1908,6 @@ function applyLang() {
     toolBtns[1].textContent = t.btnUndoLast || i18n.en.btnUndoLast;
     toolBtns[2].textContent = t.btnHistory;
     toolBtns[3].textContent = t.btnUndo;
-    if (toolBtns.length >= 5) toolBtns[4].textContent = t.btnFlagBadges || i18n.en.btnFlagBadges;
   }
   if (el('chooseLocalImageBtn')) el('chooseLocalImageBtn').textContent = '📁 ' + t.chooseLocalImage;
   if (el('backupTitle')) el('backupTitle').textContent = t.backupTitle;
@@ -2480,162 +2359,6 @@ function api(path, body){
   return fetch(path, { method:'POST', headers:headers, body: JSON.stringify(body||{}) })
     .then(function(r){ return r.json(); });
 }
-
-var flagManagerState={folder:'',items:[],busy:false,returnStep:'step-home'};
-var flagCountryOptions=[
-  ['TR','Turkey'],['US','United States'],['GB','United Kingdom'],['DE','Germany'],['FR','France'],['IT','Italy'],['ES','Spain'],['PT','Portugal'],
-  ['JP','Japan'],['CN','China'],['KR','South Korea'],['UA','Ukraine'],['PL','Poland'],['NL','Netherlands'],['BR','Brazil'],['CA','Canada'],
-  ['IN','India'],['AU','Australia'],['IE','Ireland'],['CH','Switzerland']
-];
-function flagEmoji(code){
-  code=String(code||'TR').toUpperCase();
-  return String.fromCodePoint.apply(null,code.split('').map(function(ch){return 127397+ch.charCodeAt(0);}));
-}
-function loadFlagBadgePreferences(){
-  var saved=null;
-  try{saved=JSON.parse(localStorage.getItem('gis-flag-badge-settings')||'null');}catch(e){}
-  if(!saved)return;
-  var fields={shape:'flagShape',position:'flagPosition',sizePercent:'flagSize',opacity:'flagOpacity',offsetPercent:'flagInset',borderWidthPercent:'flagBorderWidth',borderColor:'flagBorderColor',shadow:'flagShadow'};
-  Object.keys(fields).forEach(function(key){
-    var el=document.getElementById(fields[key]);if(!el||typeof saved[key]==='undefined')return;
-    if(el.type==='checkbox')el.checked=!!saved[key];else el.value=String(saved[key]);
-  });
-}
-function saveFlagBadgePreferences(){
-  try{
-    localStorage.setItem('gis-flag-badge-settings',JSON.stringify({
-      shape:$('flagShape').value,position:$('flagPosition').value,sizePercent:+$('flagSize').value,
-      opacity:+$('flagOpacity').value,offsetPercent:+$('flagInset').value,
-      borderWidthPercent:+$('flagBorderWidth').value,borderColor:$('flagBorderColor').value,
-      shadow:!!$('flagShadow').checked
-    }));
-  }catch(e){}
-}
-function returnFromFlagManager(){
-  var target=flagManagerState.returnStep||'step-home';
-  if($(target)){show(target);return;}
-  goHome();
-}
-function startFlagManager(){
-  var activeCard=document.querySelector('main > .card:not(.hidden)');
-  if(activeCard&&activeCard.id&&activeCard.id!=='step-flags')flagManagerState.returnStep=activeCard.id;
-  var flagTexts = i18n[currentLang] || i18n.en;
-  setLoading(flagTexts.flagLoading,flagTexts.flagChoose,null);
-  api('/api/browse-folder',{lang:currentLang}).then(function(){
-    pollDialog(function(res){
-      if(!res.ok||!res.folder){returnFromFlagManager();return;}
-      flagManagerState.folder=res.folder;
-      loadFlagBadgePreferences();
-      setLoading(flagTexts.flagLoading,res.folder,null);
-      api('/api/flag-scan',{folder:res.folder}).then(function(result){
-        if(!result||!result.ok){
-          returnFromFlagManager();
-          alert((result&&result.error)||i18n[currentLang].flagError);
-          return;
-        }
-        flagManagerState.items=(result.items||[]).map(function(item){
-          return {index:+item.index,name:String(item.name||''),preview:String(item.preview||''),hasBadge:!!item.hasBadge,country:item.country||'TR',selected:false};
-        });
-        renderFlagItems();
-        $('flagManagerFolder').textContent=result.folder||res.folder;
-        var t=i18n[currentLang]||i18n.en;
-        $('flagManagerCount').textContent=formatStr(t.flagCount,[result.total||0,flagManagerState.items.filter(function(x){return x.hasBadge;}).length,result.skipped||0]);
-        $('flagManagerStatus').textContent=flagManagerState.items.length?'':' '+(t.flagNoItems||i18n.en.flagNoItems);
-        show('step-flags');
-        updateFlagBadgePreview();
-        applyLang();
-      }).catch(function(err){returnFromFlagManager();alert(err.message||i18n[currentLang].flagError);});
-    });
-  }).catch(function(err){returnFromFlagManager();alert(err.message||i18n[currentLang].flagError);});
-}
-function renderFlagItems(){
-  var grid=$('flagManagerGrid');if(!grid)return;
-  grid.innerHTML='';
-  var t=i18n[currentLang]||i18n.en;
-  if(!flagManagerState.items.length){
-    var empty=document.createElement('p');empty.className='sub';empty.textContent=t.flagNoItems||i18n.en.flagNoItems;grid.appendChild(empty);return;
-  }
-  flagManagerState.items.forEach(function(item){
-    var tile=document.createElement('div');tile.className='flag-item';tile.dataset.index=String(item.index);
-    var head=document.createElement('div');head.className='flag-item-head';
-    var name=document.createElement('div');name.className='flag-item-name';name.textContent=item.name;
-    var check=document.createElement('input');check.type='checkbox';check.className='flag-item-check';check.checked=!!item.selected;
-    check.setAttribute('aria-label','Select '+item.name);
-    check.addEventListener('change',function(){item.selected=check.checked;tile.classList.toggle('selected',item.selected);});
-    head.appendChild(name);head.appendChild(check);
-    var frame=document.createElement('div');frame.className='flag-preview-frame';
-    var img=document.createElement('img');img.src=item.preview;img.alt=item.name+' icon';frame.appendChild(img);
-    var badge=document.createElement('div');badge.className='flag-preview-badge';badge.textContent=flagEmoji(item.country);badge.title=item.hasBadge?'Flag badge already applied':'Preview';
-    frame.appendChild(badge);
-    var select=document.createElement('select');select.className='flag-item-country';
-    select.setAttribute('aria-label','Flag for '+item.name);
-    flagCountryOptions.forEach(function(entry){
-      var opt=document.createElement('option');opt.value=entry[0];opt.textContent=flagEmoji(entry[0])+' '+entry[1];select.appendChild(opt);
-    });
-    select.value=item.country||'TR';
-    select.addEventListener('change',function(){item.country=select.value;badge.textContent=flagEmoji(item.country);updateFlagBadgePreview();});
-    tile.appendChild(head);tile.appendChild(frame);tile.appendChild(select);
-    tile.addEventListener('click',function(e){
-      if(e.target===check||e.target===select||select.contains(e.target))return;
-      check.checked=!check.checked;item.selected=check.checked;tile.classList.toggle('selected',item.selected);
-    });
-    tile.classList.toggle('selected',item.selected);
-    grid.appendChild(tile);
-  });
-}
-function selectAllFlagItems(value){
-  flagManagerState.items.forEach(function(item){item.selected=!!value;});
-  renderFlagItems();
-}
-function updateFlagBadgePreview(){
-  saveFlagBadgePreferences();
-  var size=+$('flagSize').value,opacity=+$('flagOpacity').value,inset=+$('flagInset').value,border=+$('flagBorderWidth').value;
-  var shape=$('flagShape').value,position=$('flagPosition').value,color=$('flagBorderColor').value,shadow=$('flagShadow').checked;
-  $('flagSizeValue').textContent=size+'%';$('flagOpacityValue').textContent=opacity+'%';$('flagInsetValue').textContent=inset+'%';$('flagBorderValue').textContent=border.toFixed(1)+'%';
-  document.querySelectorAll('.flag-item').forEach(function(tile){
-    var badge=tile.querySelector('.flag-preview-badge'),item=flagManagerState.items.find(function(x){return x.index===+tile.dataset.index;});
-    if(!badge)return;
-    var r=shape==='circle'?'50%':(shape==='pill'?'999px':(shape==='rounded'?'22%':'3px'));
-    badge.style.width=size+'%';badge.style.opacity=String(opacity/100);badge.style.borderRadius=r;
-    badge.style.border=border>0?(Math.max(1,14*border/100*badge.parentElement.clientWidth)+'px solid '+color):'none';
-    badge.style.left='auto';badge.style.right='auto';badge.style.top='auto';badge.style.bottom='auto';
-    if(position.indexOf('right')>=0)badge.style.right=inset+'%';else badge.style.left=inset+'%';
-    if(position.indexOf('top')===0)badge.style.top=inset+'%';else badge.style.bottom=inset+'%';
-    badge.style.boxShadow=shadow?'0 2px 6px rgba(0,0,0,.34)':'none';
-    if(item)badge.textContent=flagEmoji(item.country);
-  });
-}
-function applyFlagBadges(remove){
-  if(flagManagerState.busy)return;
-  var selected=flagManagerState.items.filter(function(item){return item.selected;});
-  if(!selected.length){$('flagManagerStatus').textContent='Select at least one game first.';return;}
-  var countries={};selected.forEach(function(item){countries[String(item.index)]=item.country||'TR';});
-  var settings={
-    country:'TR',countryByIndex:countries,
-    sizePercent:+$('flagSize').value,opacity:+$('flagOpacity').value,offsetPercent:+$('flagInset').value,
-    shape:$('flagShape').value,position:$('flagPosition').value,
-    borderWidthPercent:+$('flagBorderWidth').value,borderColor:$('flagBorderColor').value,
-    shadow:!!$('flagShadow').checked
-  };
-  flagManagerState.busy=true;
-  var flagTexts = i18n[currentLang] || i18n.en;
-  var loadingText = remove ? flagTexts.flagRemoving : flagTexts.flagApplying;
-  setLoading(loadingText,flagTexts.flagSubtitle,null);
-  api('/api/flag-apply',{indices:selected.map(function(x){return x.index;}),settings:settings,remove:!!remove}).then(function(res){
-    flagManagerState.busy=false;
-    if(!res||!res.ok){
-      show('step-flags');$('flagManagerStatus').textContent=(res&&res.error)||i18n[currentLang].flagError;return;
-    }
-    selected.forEach(function(item){item.hasBadge=!remove;});
-    renderFlagItems();updateFlagBadgePreview();show('step-flags');
-    var t=i18n[currentLang]||i18n.en;
-    $('flagManagerStatus').textContent=(remove?formatStr(t.flagRemoved,[res.updated||0]):formatStr(t.flagApplied,[res.updated||0]))+(res.failed?(' · '+res.failed+' failed'):'');
-    $('flagManagerCount').textContent=flagManagerState.items.length+' shortcuts · '+flagManagerState.items.filter(function(x){return x.hasBadge;}).length+' badged';
-  }).catch(function(err){
-    flagManagerState.busy=false;show('step-flags');$('flagManagerStatus').textContent=(err&&err.message)||i18n[currentLang].flagError;
-  });
-}
-
 function shutdownMessage(){
   document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;color:#9aa3ad;font-family:Segoe UI,sans-serif;font-size:18px;">All set! You can close this tab.</div>';
   // Attempt to close the tab (works when allowed by the browser).
@@ -3786,7 +3509,6 @@ function goReview(){
     el.dataset.search = (it.name + ' ' + (sec?sec.gameName:'')).toLowerCase();
     var itemIsProgramIcon = !!(state.scanIconSearchOnly || it.iconSearchOnly);
     var previewLabel = sec ? sec.gameName : (itemIsProgramIcon ? statusText('notAutoMatched') : statusText('placeholderLabel'));
-
     var coverFrame = document.createElement('div');
     coverFrame.className = 'review-cover-frame';
     if (cover) {
@@ -3801,7 +3523,6 @@ function goReview(){
       placeholder.textContent = it.name;
       coverFrame.appendChild(placeholder);
     }
-
     var meta = document.createElement('div');
     meta.className = 'review-tile-meta';
     var title = document.createElement('div');
