@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.49
+# Game Icons Studio v6.50
 
 ### From generic icons to a game shelf.
 
@@ -51,6 +51,7 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🔎 **Image search shortcuts** — open Google Images or Yandex Images for additional options.
 - 🖼️ **Use your own artwork** — select an image from disk, drag and drop it, paste it with Ctrl+V, or load it from an image URL.
 - ✨ **High-quality Windows icons** — convert artwork into multi-size `.ico` files.
+- 🇹🇷 **Flag Badges** — add 20 built-in country flags to existing game shortcuts. Customize each game's flag, badge shape, corner position, size, opacity, edge inset, outline color/width and soft shadow. Changes are rendered into the real multi-size ICO, backed up with Restore Points, and can be removed later.
 - 📁 **Folder icons** — customize folder icons through Windows `desktop.ini`.
 - ↩️ **One-click Undo** — restore the latest saved icon transaction, including restoring converted `.url` sources and removing newly generated shortcut links.
 - 🛠️ **Broken-icon repair** — inspect shortcut ICO references, relink valid saved ICOs, rebuild from cached artwork when possible, and refresh the Windows icon cache.
@@ -58,9 +59,23 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.49
+## What's new in v6.30–v6.50
 
 These release notes are an addition to the original introduction above. The logo, demo, before-and-after image, and original page structure are retained.
+
+<details>
+<summary><strong>v6.50 — customizable country flag badges for existing game shortcuts</strong></summary>
+
+- Adds a dedicated **Flag Badges** workflow to the home screen. Scan an existing game-shortcuts folder and choose which icons to update; this does not require a SteamGridDB API key or a new artwork search.
+- Adds 20 bundled country flags: Türkiye, United States, United Kingdom, Germany, France, Italy, Spain, Portugal, Japan, China, Ukraine, Poland, Netherlands, Brazil, Canada, India, Australia, South Korea, Ireland and Switzerland.
+- Each shortcut has its own country selector, so different games can use different flags in one batch.
+- Adds four badge shapes (circle, rounded square, square and pill), four corner positions, size (8–30%), opacity (20–100%), edge inset (1–12%), outline width/colour and optional soft shadow.
+- Uses Claude's supplied BAT design as the default: circular Turkish flag, bottom-right, 15.5% size, 66% opacity, 5% inset, a fine white ring and soft shadow.
+- Renders flags locally with a bundled vector-style drawing routine. No emoji font, image download, external flag asset or network access is required for badge rendering.
+- Saves a clean source copy of each shortcut icon before the first badge is applied. Re-editing a badge starts from that source rather than stacking multiple flag layers. **Remove badges** restores the saved unbadged artwork.
+- Builds a real multi-size Windows ICO through the shared ICO pipeline. Every apply operation uses the existing Restore Point / Undo transaction system; original game executables and launch commands are not modified.
+
+</details>
 
 <details>
 <summary><strong>v6.49 — remembered artwork defaults, new-file scans and reliable single-icon updates</strong></summary>
@@ -268,7 +283,7 @@ These release notes are an addition to the original introduction above. The logo
 
 </details>
 
-See the complete [CHANGELOG-v6.49.md](CHANGELOG-v6.49.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
+See the complete [CHANGELOG-v6.50.md](CHANGELOG-v6.50.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
 
 ## Requirements
 
