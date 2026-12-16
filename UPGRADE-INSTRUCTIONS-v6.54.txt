@@ -1,0 +1,23 @@
+Game Icons Studio v6.54 — Upgrade Instructions
+
+WHAT CHANGED
+- The Flag Badges feature has been removed completely from the application.
+- The browser controls, JavaScript manager, PowerShell API endpoints, rendering modules and special ICO integration are gone.
+- The normal EN / TR / AR language selector and its SVG flags remain.
+- The Review screen keeps its aligned card layout.
+
+UPGRADE FROM v6.53
+1. Close Game Icons Studio and its browser tab.
+2. Download Game-Icons-Studio-v6.54-Upgrade.zip from the v6.54 GitHub Release.
+3. Extract the ZIP directly over your existing Game Icons Studio folder.
+4. Allow Windows to replace the application files.
+5. Launch Game Icons Studio.bat again.
+
+YOUR DATA
+The upgrade preserves your local settings, browser profile, SteamGridDB key, Cache, Icons, artwork choices, History and Restore Points. The retired Flag Badges cache/state files, if present, are not used by v6.54 and are left untouched by the upgrade.
+
+EXISTING SHORTCUT ICONS
+This update does not edit any Windows shortcuts or remove artwork that may already have been applied. If you previously applied a flag badge and want to restore an earlier icon, use Undo / Restore and select the restore point created before that change.
+
+CLEAN INSTALL
+New users should download Game-Icons-Studio-v6.54.zip from the v6.54 release page.
