@@ -114,8 +114,118 @@ function Get-FlagManagerItems {
         $key=([string]$shortcut.Path).ToLowerInvariant()
         $record=$null
         if($state.ContainsKey($key)){$record=$state[$key]}
-        $existingSource=if($record){[string]$record.SourcePng}else{''}
-        $source=New-FlagManagerSourcePng -Shortcut $shortcut -CacheDir $CacheDir -ExistingSource $existingSource
+        $existingSource = if ($record) { [string]$record.SourcePng } else { '' }
+        $currentIcon = ([string]$shortcut.IconLocation -replace ',\s*-?\d+\s*
+        if([string]::IsNullOrWhiteSpace([string]$source) -or -not (Test-Path -LiteralPath $source -PathType Leaf)){
+            Write-Log "Flag badge manager skipped shortcut without readable icon: $($shortcut.Path)" 'WARN'
+            continue
+        }
+        if(-not $record){
+            $record=@{SourcePng=$source;HasBadge=$false;Settings=$null;UpdatedAt=''}
+            $state[$key]=$record
+        }
+        $preview = Get-FlagBadgePreviewDataUrl -SourcePng $source -Settings $null
+        $country = 'TR'
+        if ($record.Settings -and $record.Settings.country) { $country = [string]$record.Settings.country }
+        $items.Add([PSCustomObject]@{
+            Index = $items.Count
+            Name = [string]$shortcut.Name
+            Path = [string]$shortcut.Path
+            SourcePng = [string]$source
+            IconLocation = [string]$shortcut.IconLocation
+            HasBadge = [bool]$record.HasBadge
+            Country = $country
+            Preview = $preview
+            NormalizedName = [string]$shortcut.NormalizedName
+            Shortcut = $shortcut
+        })
+    }
+    # Persist original source copies immediately, so repeated badge edits never stack on top of a previous badge.
+    Save-FlagBadgeState -Root $Root -State $state
+    return @{Items=$items.ToArray();Folder=$Folder;Total=$items.Count;Skipped=($shortcuts.Count-$items.Count)}
+}
+
+function Invoke-FlagBadgeApply {
+    param(
+        [Parameter(Mandatory)]$Session,
+        [Parameter(Mandatory)][int[]]$Indices,
+        [Parameter(Mandatory)]$Settings,
+        [bool]$Remove=$false,
+        [scriptblock]$ProgressCallback=$null
+    )
+    $selected=@($Session.FlagManagerItems | Where-Object { $Indices -contains [int]$_.Index })
+    if($selected.Count -eq 0){return @{ok=$false;error='Select at least one shortcut.';updated=0;failed=0}}
+    $ctx=$Session.Ctx
+    $shortcuts=New-Object System.Collections.Generic.List[object]
+    $resolutions=@{}
+    $safeSettings=@{
+        country=[string]$Settings.country
+        sizePercent=[double]$Settings.sizePercent
+        opacity=[int]$Settings.opacity
+        offsetPercent=[double]$Settings.offsetPercent
+        shape=[string]$Settings.shape
+        position=[string]$Settings.position
+        borderWidthPercent=[double]$Settings.borderWidthPercent
+        borderColor=[string]$Settings.borderColor
+        shadow=[bool]$Settings.shadow
+        enabled=(-not $Remove)
+    }
+    $i=0
+    foreach($item in $selected){
+        $i++
+        $shortcut=$item.Shortcut
+        $identity=[System.IO.Path]::GetFullPath([string]$shortcut.Path)
+        $unique='__GIS_FLAG_'+$item.Index+'_'+(Get-Sha256TextHash -Value $identity).Substring(0,10)
+        $copy=[PSCustomObject]@{
+            Path=[string]$shortcut.Path;Name=[string]$shortcut.Name;Target=[string]$shortcut.Target
+            Arguments=[string]$shortcut.Arguments;WorkingDirectory=[string]$shortcut.WorkingDirectory
+            IconLocation=[string]$shortcut.IconLocation;NormalizedName=$unique;Status='Pending';Detail=''
+        }
+        $shortcuts.Add($copy)
+        $itemSettings=$safeSettings.Clone()
+        if ($Settings.countryByIndex) {
+            $countryEntry = $Settings.countryByIndex.PSObject.Properties[[string]$item.Index]
+            if ($null -ne $countryEntry -and -not [string]::IsNullOrWhiteSpace([string]$countryEntry.Value)) {
+                $itemSettings.country = [string]$countryEntry.Value
+            }
+        }
+        if ($Remove) { $itemSettings.enabled = $false }
+        $item | Add-Member -NotePropertyName ApplySettings -NotePropertyValue $itemSettings -Force
+        $safeName=Get-SafeFileName -Name ([string]$shortcut.Name)
+        $identityHash=(Get-Sha256TextHash -Value $identity).Substring(0,12)
+        $dest=Join-Path $ctx.IconsDir ($safeName+'--flag--'+$identityHash+'.ico')
+        $resolutions[$unique]=@{
+            IcoPath=$dest;RawPath=[string]$item.SourcePng;Kind='square';GameName=[string]$shortcut.Name
+            Score=1.0;Cached=$false;Failed=$false;Placeholder=$false;FlagBadge=$itemSettings;FlagManager=$true
+        }
+    }
+    $ctx.Folder=[string]$Session.FlagManagerFolder
+    Invoke-ApplyPipeline -Ctx $ctx -Shortcuts $shortcuts.ToArray() -Resolutions $resolutions -Force $true -ProgressCallback $ProgressCallback
+    $updated=@($shortcuts | Where-Object {$_.Status -eq 'Updated'}).Count
+    $failed=@($shortcuts | Where-Object {$_.Status -eq 'Failed'}).Count
+    $state=Get-FlagBadgeState -Root $Session.Root
+    foreach($i in 0..($selected.Count-1)){
+        $item=$selected[$i];$shortcutResult=$shortcuts[$i]
+        if($shortcutResult.Status -ne 'Updated'){continue}
+        $key=([string]$item.Path).ToLowerInvariant()
+        $savedSettings = if ($Remove) { $null } else { $item.ApplySettings }
+        $record = @{ SourcePng = [string]$item.SourcePng; HasBadge = (-not $Remove); Settings = $savedSettings; UpdatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
+        $state[$key]=$record
+    }
+    Save-FlagBadgeState -Root $Session.Root -State $state
+    try{Update-ExplorerIcons}catch{}
+    $message = if ($Remove) { "Removed badges from $updated shortcut(s)." } else { "Updated badges on $updated shortcut(s)." }
+    return @{ok=($updated -gt 0);partial=($updated -gt 0 -and $failed -gt 0);updated=$updated;failed=$failed;total=$selected.Count;message=$message}
+}
+,'').Trim().Trim('"')
+        $managedFlagIcon = ($currentIcon -match '__GIS_FLAG_')
+        if ($record -and [bool]$record.HasBadge -and -not $managedFlagIcon) {
+            # The shortcut changed outside Flag Badges (or was undone). Use the
+            # new current icon as the fresh unbadged source.
+            $existingSource = ''
+            $record.HasBadge = $false
+        }
+        $source = New-FlagManagerSourcePng -Shortcut $shortcut -CacheDir $CacheDir -ExistingSource $existingSource
         if([string]::IsNullOrWhiteSpace([string]$source) -or -not (Test-Path -LiteralPath $source -PathType Leaf)){
             Write-Log "Flag badge manager skipped shortcut without readable icon: $($shortcut.Path)" 'WARN'
             continue
