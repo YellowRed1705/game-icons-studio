@@ -74,7 +74,7 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 
 
 <details open>
-<summary><strong>v6.55 — retire Flag Badges and restore the original icon pipeline</strong></summary>
+<summary><strong>v6.54 — retire Flag Badges and restore the original icon pipeline</strong></summary>
 
 - Removes the Flag Badges experiment from the running application: no badge manager, rendering modules, browser controls, server endpoints or special ICO pipeline.
 - Restores the original shortcut/icon conversion flow and keeps the independent Review grid alignment improvements.
