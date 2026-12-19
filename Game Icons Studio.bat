@@ -1,10 +1,10 @@
 @echo off
-title Game Icons Studio v6.59
+title Game Icons Studio v6.60
 setlocal
 cd /d "%~dp0"
 
 rem ============================================================
-rem  Game Icons Studio v6.59 - Launcher
+rem  Game Icons Studio v6.60 - Launcher
 rem  From generic icons to a game shelf.
 rem  Everything lives under data\ ; only this launcher and the
 rem  shortcut sit in the main folder.
