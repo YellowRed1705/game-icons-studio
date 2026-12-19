@@ -208,6 +208,7 @@ function Get-SafeFileName {
 }
 
 . (Join-Path $PSScriptRoot '..\data\src\Settings.ps1')
+. (Join-Path $PSScriptRoot '..\data\src\NativeShellLinks.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\WebServer.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutFormats.ps1')
