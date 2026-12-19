@@ -848,14 +848,6 @@ function Invoke-ApplyPipeline {
                     Write-Log "Protected shortcut file operation queued for the administrator retry: $($s.Path)" 'WARN' $true
                 }
             } else {
-                $elevationQueue.Add([PSCustomObject]@{
-                    ShortcutPath = [string]$s.Path
-                    IcoPath = [string]$r.IcoPath
-                    Item = $s
-                })
-                $s.Status = 'Pending'
-                $s.Detail = 'Waiting for one administrator approval to update this protected shortcut.'
-                Write-Log "Shortcut needs elevated write access; queued for the single batch permission prompt: $($s.Path)" 'WARN' $true
                 $s.Status = 'Failed'
                 $s.Detail = $_.Exception.Message
                 $s | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $s -Exception $_.Exception -Stage 'Apply icon' -IcoPath ([string]$r.IcoPath)) -Force
