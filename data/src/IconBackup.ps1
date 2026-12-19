@@ -108,7 +108,7 @@ function New-IconBackupTransaction {
         SchemaVersion = 1
         Id = $id
         CreatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-        AppVersion = '6.55'
+        AppVersion = '6.56'
         Label = 'Icon change transaction'
         RestoredAt = ''
         Items = @()
@@ -129,6 +129,7 @@ function New-IconBackupTransaction {
             $isFolder = $false
             $isGeneratedFileShortcut = ($shortcut.PSObject.Properties.Name -contains 'IsGeneratedFileShortcut' -and [bool]$shortcut.IsGeneratedFileShortcut)
             $isNewlyConvertedUrl = ($shortcut.PSObject.Properties.Name -contains 'IsNewlyConvertedUrlShortcut' -and [bool]$shortcut.IsNewlyConvertedUrlShortcut)
+            $isInternetShortcut = ($shortcut.PSObject.Properties.Name -contains 'IsInternetShortcut' -and [bool]$shortcut.IsInternetShortcut)
             $isFileShortcut = $isGeneratedFileShortcut -or $isNewlyConvertedUrl
             if ($shortcut.PSObject.Properties.Name -contains 'IsFolder') { $isFolder = [bool]$shortcut.IsFolder }
             else { $isFolder = Test-Path -LiteralPath $targetPath -PathType Container }
@@ -138,7 +139,7 @@ function New-IconBackupTransaction {
             $entry = [ordered]@{
                 Name = [string]$shortcut.Name
                 TargetPath = $targetPath
-                Type = $(if ($isFolder) { 'folder' } elseif ($isFileShortcut) { 'fileShortcut' } else { 'shortcut' })
+                Type = $(if ($isFolder) { 'folder' } elseif ($isInternetShortcut) { 'internetShortcut' } elseif ($isFileShortcut) { 'fileShortcut' } else { 'shortcut' })
                 ShortcutExisted = [bool]$shortcutExisted
                 PreviousIconLocation = ''
                 PreviousFolderAttributes = 0
@@ -166,7 +167,11 @@ function New-IconBackupTransaction {
                 }
             } else {
                 if (-not $isFileShortcut -and -not $shortcutExisted) { throw "Shortcut no longer exists: $targetPath" }
-                if ($shortcutExisted) {
+                if ($isInternetShortcut) {
+                    if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) { throw "Internet Shortcut no longer exists: $targetPath" }
+                    $filePaths.Add($targetPath)
+                }
+                if ($shortcutExisted -and -not $isInternetShortcut) {
                     $wsh = Get-WshShell
                     $lnk = $wsh.CreateShortcut($targetPath)
                     $entry.PreviousIconLocation = [string]$lnk.IconLocation
@@ -320,7 +325,12 @@ function Restore-IconBackupTransaction {
                 Restore-IconBackupFile -FileRecord $file -TransactionFolder $transactionFolder
             }
 
-            if ([string]$entry.Type -eq 'shortcut' -or [string]$entry.Type -eq 'fileShortcut') {
+            if ([string]$entry.Type -eq 'internetShortcut') {
+                # Restoring FileBackups above restores the complete original .url,
+                # including URL, IconFile, IconIndex, encoding and custom fields.
+                $path = [string]$entry.TargetPath
+                if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Internet Shortcut was not restored: $path" }
+            } elseif ([string]$entry.Type -eq 'shortcut' -or [string]$entry.Type -eq 'fileShortcut') {
                 $path = [string]$entry.TargetPath
                 $shouldRestoreLink = ([string]$entry.Type -eq 'shortcut') -or [bool]$entry.ShortcutExisted
                 if ($shouldRestoreLink) {

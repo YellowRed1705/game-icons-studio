@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.55) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.56) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  home with 3 big actions -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.55</title>
+<title>Game Icons Studio v6.56</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -352,6 +352,22 @@ function Get-WebAppHtml {
     padding:18px 24px; text-align:center; min-width:120px; }
   .stat .n { font-size:1.9rem; font-weight:700; }
   .stat .l { color:var(--muted); font-size:.82rem; margin-top:4px; }
+  .stat.clickable { cursor:pointer; transition:transform .15s ease,border-color .15s ease,background .15s ease; }
+  .stat.clickable:hover, .stat.clickable:focus-visible { border-color:var(--bad); background:rgba(248,113,113,.09); transform:translateY(-2px); outline:2px solid var(--bad); outline-offset:2px; }
+  .gis-modal { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(3,7,18,.76); backdrop-filter:blur(10px); }
+  .gis-modal.hidden { display:none !important; }
+  .gis-modal-panel { width:min(860px,96vw); max-height:86vh; overflow:auto; padding:22px; border:1px solid var(--line); border-radius:18px; background:var(--panel); box-shadow:0 24px 80px rgba(0,0,0,.48); }
+  .gis-modal-panel h2 { margin:0 0 7px; }
+  .gis-modal-sub { color:var(--muted); font-size:.88rem; margin:0 0 16px; }
+  .gis-failure-list { display:flex; flex-direction:column; gap:10px; margin:12px 0 18px; }
+  .gis-failure-card { padding:13px 15px; border:1px solid var(--line); border-left:3px solid var(--bad); border-radius:12px; background:var(--panel2); text-align:left; }
+  .gis-failure-name { font-weight:700; font-size:.98rem; margin-bottom:4px; }
+  .gis-failure-meta { color:var(--muted); font-size:.76rem; overflow-wrap:anywhere; margin:3px 0; }
+  .gis-failure-message { margin:9px 0; font-size:.9rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .gis-failure-advice { padding:9px 11px; border-radius:9px; background:rgba(56,189,248,.08); color:var(--text); font-size:.84rem; white-space:pre-wrap; }
+  .gis-failure-stack { margin-top:8px; color:var(--muted); font-size:.72rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
+  .gis-update-notes { white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto; padding:12px; border-radius:10px; background:var(--panel2); color:var(--text); font-size:.84rem; line-height:1.5; }
+  .gis-update-status { padding:10px 12px; border-radius:10px; background:var(--panel2); color:var(--text); font-size:.88rem; margin:12px 0; }
   #detailGrid .rev-tile {
     content-visibility:auto; contain-intrinsic-size:160px;
   }
@@ -708,6 +724,7 @@ function Get-WebAppHtml {
       <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
       <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
       <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
+      <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.56</span></button>
     </div>
     <div class="kbd-hint"><b>&larr; &rarr;</b> move &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
   </div>
@@ -1004,6 +1021,33 @@ function Get-WebAppHtml {
     </div>
     <div class="btn-row">
       <button class="ghost" data-nav onclick="goHome()">Back to home</button>
+    </div>
+  </div>
+  <div class="gis-modal hidden" id="failureModal" role="dialog" aria-modal="true" aria-labelledby="failureModalTitle">
+    <div class="gis-modal-panel">
+      <h2 id="failureModalTitle">Why did these items fail?</h2>
+      <p class="gis-modal-sub" id="failureModalSub">Each item includes its launcher type, exact error and a recommended next step.</p>
+      <div id="failureList" class="gis-failure-list"></div>
+      <div class="gis-modal-sub" id="failureLogPath"></div>
+      <div class="btn-row">
+        <button class="ghost" onclick="copyFailureDiagnostics()">Copy diagnostic report</button>
+        <button class="ghost" onclick="openFailureLog()">Open detailed log</button>
+        <button class="big-btn btn-good" onclick="closeFailureDiagnostics()">Close</button>
+      </div>
+    </div>
+  </div>
+  <div class="gis-modal hidden" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="gis-modal-panel">
+      <h2 id="updateModalTitle">Game Icons Studio updates</h2>
+      <p class="gis-modal-sub">Check the latest public GitHub release and update the application without manually downloading a ZIP.</p>
+      <div class="gis-update-status" id="updateStatus">Ready to check GitHub.</div>
+      <div class="gis-update-notes hidden" id="updateNotes"></div>
+      <div class="btn-row" id="updateModalActions">
+        <button class="ghost" onclick="checkForUpdates()">Check again</button>
+        <button class="ghost" onclick="openLatestRelease()">Open GitHub release</button>
+        <button class="big-btn btn-good" id="installUpdateBtn" onclick="installLatestUpdate()" style="display:none;">Update &amp; restart</button>
+        <button class="ghost" onclick="closeUpdateModal()">Close</button>
+      </div>
     </div>
   </div>
   <!-- CUSTOM ICON STUDIO: works for both games and regular application shortcuts -->
@@ -1962,6 +2006,7 @@ function applyLang() {
   var startOver = document.querySelector('#reviewBtns .g-bad');
   if(startOver) startOver.textContent = t.btnStartOver;
 
+  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.56</span>';
   var repH2 = document.querySelector('#step-report h2'); if(repH2) repH2.textContent = t.reportTitle;
   var repSub = document.querySelector('#step-report .sub'); if(repSub) repSub.textContent = t.reportSub;
   var repBtns = document.querySelectorAll('#reportBtns button');
@@ -3840,10 +3885,128 @@ function renderReport(r){
   stats.forEach(function(s){
     var d = document.createElement('div'); d.className='stat';
     d.innerHTML = '<div class="n" style="color:'+s[2]+'">'+s[1]+'</div><div class="l">'+s[0]+'</div>';
+    if (s[3] === 'failed' && Number(s[1]) > 0){
+      d.classList.add('clickable');
+      d.setAttribute('role','button');
+      d.setAttribute('tabindex','0');
+      d.setAttribute('title','Click to see why each item failed');
+      d.setAttribute('aria-label','Failed: '+s[1]+'. Show failure details.');
+      d.addEventListener('click',function(){ showFailureDiagnostics(r); });
+      d.addEventListener('keydown',function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); showFailureDiagnostics(r); } });
+    }
     g.appendChild(d);
   });
   show('step-report'); setNavFocus('reportBtns', 0);
   renderStats(r);
+}
+
+function showFailureDiagnostics(report){
+  var modal = $('failureModal');
+  var list = $('failureList');
+  var pathNode = $('failureLogPath');
+  if (!modal || !list) return;
+  list.textContent = '';
+  var failures = (report && report.failures) || [];
+  if (!failures.length){
+    var empty = document.createElement('div');
+    empty.className = 'gis-failure-card';
+    empty.textContent = 'No detailed exception was returned by this run. Open the application log and check the latest lines.';
+    list.appendChild(empty);
+  }
+  failures.forEach(function(f){
+    var card = document.createElement('section'); card.className = 'gis-failure-card';
+    var title = document.createElement('div'); title.className = 'gis-failure-name'; title.textContent = f.Name || 'Unknown item'; card.appendChild(title);
+    var meta = document.createElement('div'); meta.className = 'gis-failure-meta';
+    meta.textContent = (f.LauncherType || 'Unknown shortcut type') + ' · ' + (f.Stage || 'Apply') + (f.HResult ? ' · '+f.HResult : '');
+    card.appendChild(meta);
+    var location = document.createElement('div'); location.className = 'gis-failure-meta'; location.textContent = f.Path || ''; card.appendChild(location);
+    var message = document.createElement('div'); message.className = 'gis-failure-message'; message.textContent = f.Message || 'No error message was captured.'; card.appendChild(message);
+    var advice = document.createElement('div'); advice.className = 'gis-failure-advice'; advice.textContent = f.Advice || 'Check the application log for more details.'; card.appendChild(advice);
+    var launch = document.createElement('div'); launch.className = 'gis-failure-meta';
+    launch.textContent = 'Target: ' + (f.Target || '(empty)') + '\nArguments: ' + (f.Arguments || '(empty)');
+    card.appendChild(launch);
+    if (f.StackTrace){
+      var stack = document.createElement('details');
+      var summary = document.createElement('summary'); summary.textContent = 'Technical stack trace';
+      var pre = document.createElement('pre'); pre.className = 'gis-failure-stack'; pre.textContent = f.StackTrace;
+      stack.appendChild(summary); stack.appendChild(pre); card.appendChild(stack);
+    }
+    list.appendChild(card);
+  });
+  if (pathNode){
+    pathNode.textContent = report && report.failureLogPath ? ('Detailed JSON log: ' + report.failureLogPath) : 'No separate JSON log was created for this run.';
+  }
+  modal.classList.remove('hidden');
+}
+function closeFailureDiagnostics(){
+  var modal = $('failureModal'); if (modal) modal.classList.add('hidden');
+}
+function copyFailureDiagnostics(){
+  var failures = (state.report && state.report.failures) || [];
+  var textValue = JSON.stringify({failures:failures,logPath:(state.report && state.report.failureLogPath)||''},null,2);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(textValue).then(function(){ alert('Diagnostic report copied.'); }).catch(function(){ window.prompt('Copy diagnostic report:',textValue); });
+  } else { window.prompt('Copy diagnostic report:',textValue); }
+}
+function openFailureLog(){
+  api('/api/open-logs',{file:(state.report && state.report.failureLogPath)||''}).then(function(r){
+    if (!r || !r.ok) alert((r && r.error) || 'Could not open the diagnostic log.');
+  }).catch(function(e){ alert(e.message || 'Could not open the diagnostic log.'); });
+}
+
+var gisUpdateState = { latest:null, currentVersion:'6.56' };
+function setUpdateStatus(message,isError){
+  var node = $('updateStatus');
+  if (node){ node.textContent = message; node.style.borderLeft = isError ? '3px solid var(--bad)' : '3px solid var(--accent2)'; }
+}
+function openUpdateModal(){
+  var modal = $('updateModal'); if (modal) modal.classList.remove('hidden');
+}
+function closeUpdateModal(){
+  var modal = $('updateModal'); if (modal) modal.classList.add('hidden');
+}
+function checkForUpdates(){
+  openUpdateModal();
+  setUpdateStatus('Connecting to GitHub and checking the latest published release…',false);
+  $('installUpdateBtn').style.display = 'none';
+  $('installUpdateBtn').disabled = false;
+  $('updateNotes').classList.add('hidden');
+  api('/api/update-check',{}).then(function(r){
+    if (!r || !r.ok) { setUpdateStatus((r && r.error) || 'GitHub update check failed.',true); return; }
+    gisUpdateState.latest = r;
+    gisUpdateState.currentVersion = r.currentVersion || '6.56';
+    if ($('updateVersionLabel')) $('updateVersionLabel').textContent = 'v' + gisUpdateState.currentVersion;
+    if (r.updateAvailable){
+      setUpdateStatus('Update available: v' + r.latestVersion + ' (currently v' + r.currentVersion + ').',false);
+      $('installUpdateBtn').style.display = '';
+      $('updateNotes').textContent = r.releaseNotes || 'No release notes were provided.';
+      $('updateNotes').classList.remove('hidden');
+    } else {
+      setUpdateStatus('You are using the latest version, v' + r.currentVersion + '.',false);
+      $('updateNotes').textContent = r.releaseNotes || '';
+      if (r.releaseNotes) $('updateNotes').classList.remove('hidden');
+    }
+  }).catch(function(e){ setUpdateStatus((e && e.message) || 'Could not reach GitHub.',true); });
+}
+function openLatestRelease(){
+  var url = (gisUpdateState.latest && gisUpdateState.latest.releaseUrl) || 'https://github.com/YellowRed1705/game-icons-studio/releases/latest';
+  window.open(url,'_blank','noopener');
+}
+function installLatestUpdate(){
+  if (!gisUpdateState.latest || !gisUpdateState.latest.updateAvailable) return;
+  $('installUpdateBtn').disabled = true;
+  setUpdateStatus('Downloading and verifying the update. The app will close and restart automatically.',false);
+  api('/api/update-install',{version:gisUpdateState.latest.latestVersion}).then(function(r){
+    if (!r || !r.ok){
+      $('installUpdateBtn').disabled = false;
+      setUpdateStatus((r && r.error) || 'The update could not be installed.',true);
+      return;
+    }
+    setUpdateStatus('Update prepared. Game Icons Studio is closing now and will restart with v' + gisUpdateState.latest.latestVersion + '.',false);
+  }).catch(function(e){
+    $('installUpdateBtn').disabled = false;
+    setUpdateStatus((e && e.message) || 'The update could not be installed.',true);
+  });
 }
 
 function renderStats(r){

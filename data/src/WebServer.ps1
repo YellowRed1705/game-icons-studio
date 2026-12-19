@@ -131,9 +131,9 @@ function Get-ScanInventoryKey {
 function Get-GameLibraryInventoryPaths {
     param([Parameter(Mandatory)][string]$Folder,[Parameter(Mandatory)][ValidateSet('shortcuts','game_files')][string]$Mode)
     if ([string]::IsNullOrWhiteSpace($Folder) -or -not (Test-Path -LiteralPath $Folder -PathType Container)) { return @() }
-    $extensions = @('.lnk')
+    $extensions = @('.lnk','.url','.website')
     if ($Mode -eq 'game_files') {
-        $extensions = @('.lnk','.url','.exe','.bat','.cmd','.gb','.gbc','.gba','.nds','.dsi','.3ds','.cia','.cxi','.3dsx','.n64','.z64','.v64','.nes','.fds','.sfc','.smc','.md','.gen','.wud','.wux','.wua','.rpx','.nsp','.xci','.nca','.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom')
+        $extensions = @('.lnk','.url','.website','.appref-ms','.exe','.bat','.cmd','.gb','.gbc','.gba','.nds','.dsi','.3ds','.cia','.cxi','.3dsx','.n64','.z64','.v64','.nes','.fds','.sfc','.smc','.md','.gen','.wud','.wux','.wua','.rpx','.nsp','.xci','.nca','.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom')
     }
     try {
         return @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
@@ -341,9 +341,76 @@ function Invoke-WebRoute {
         return
     }
 
-    if ($path -eq '/api/quit' -and $method -eq 'POST') {
+    if ($path -eq '/api/open-logs' -and $method -eq 'POST') {
+        $bodyText = Read-RequestBody -Context $Context
+        $body = $null
+        try { $body = $bodyText | ConvertFrom-Json } catch { }
+        $logsRoot = [System.IO.Path]::GetFullPath((Join-Path $Session.Root 'Logs'))
+        if (-not (Test-Path -LiteralPath $logsRoot -PathType Container)) {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'The Logs folder does not exist yet.' })
+            return
+        }
+        $requestedFile = if ($body -and $body.file) { [string]$body.file } else { '' }
+        if (-not [string]::IsNullOrWhiteSpace($requestedFile)) {
+            try { $requestedFile = [System.IO.Path]::GetFullPath($requestedFile) } catch { $requestedFile = '' }
+            $prefix = $logsRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+            if ([string]::IsNullOrWhiteSpace($requestedFile) -or
+                -not $requestedFile.StartsWith($prefix,[System.StringComparison]::OrdinalIgnoreCase) -or
+                -not (Test-Path -LiteralPath $requestedFile -PathType Leaf)) {
+                Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'The requested diagnostic file is not inside the application Logs folder.' })
+                return
+            }
+            try { Start-Process -FilePath 'notepad.exe' -ArgumentList ('"' + $requestedFile + '"') -ErrorAction Stop }
+            catch {
+                Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
+                return
+            }
+        } else {
+            try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $logsRoot + '"') -ErrorAction Stop }
+            catch {
+                Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
+                return
+            }
+        }
         Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $true })
-        $Session.Running = $false
+        return
+    }
+
+    if ($path -eq '/api/update-check' -and $method -eq 'POST') {
+        try {
+            $current = Get-GisCurrentVersion
+            $latest = Get-GisLatestReleaseInfo -CurrentVersion $current
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe $latest)
+        } catch {
+            Write-Log "GitHub update check failed: $($_.Exception.Message)" 'WARN' $true
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
+        }
+        return
+    }
+
+    if ($path -eq '/api/update-install' -and $method -eq 'POST') {
+        $bodyText = Read-RequestBody -Context $Context
+        $body = $null
+        try { $body = $bodyText | ConvertFrom-Json } catch { }
+        $requestedVersion = if ($body -and $body.version) { [string]$body.version } else { '' }
+        try {
+            if ([string]::IsNullOrWhiteSpace($requestedVersion)) { throw 'A numeric update version is required.' }
+            [void](Compare-GisVersions -Left $requestedVersion -Right $requestedVersion)
+        } catch {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'A valid numeric update version is required.' })
+            return
+        }
+        try {
+            $update = Start-GisSelfUpdate -Root $Session.Root -RequestedVersion $requestedVersion
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe $update)
+            if ($update.ok) {
+                Write-Log "Self-update to v$($update.latestVersion) was prepared. Closing the app so the installer can replace runtime files." 'INFO' $true
+                $Session.Running = $false
+            }
+        } catch {
+            Write-Log "Self-update failed: $($_.Exception.Message)" 'ERROR' $true
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
+        }
         return
     }
 
@@ -1490,9 +1557,11 @@ function Step-WebApply {
         if ($histEntries.Count -gt 0) { Add-HistoryEntries -Root $ctx.Root -Entries $histEntries }
     } catch { }
 
-    # Build a per-shortcut detail list so the report stats are clickable
-    # in the browser (show the games behind each number, with covers).
+    # Build a detailed, clickable per-item report. The previous report
+    # discarded the reason for failures; v6.56 retains the exact exception,
+    # launcher type, path, launch fields, advice and a persistent JSON log.
     $details = @()
+    $failureDetails = New-Object System.Collections.Generic.List[object]
     foreach ($s in $shortcuts) {
         $nm = [string]$s.NormalizedName
         $isPlaceholder = ($s.Status -eq 'Updated' -and $s.Detail -eq '-> placeholder cover')
@@ -1506,17 +1575,44 @@ function Step-WebApply {
             $thumb = [string]$ctx.SavedChoices[$nm].Url
             $gameName = [string]$ctx.SavedChoices[$nm].GameName
         }
-        # Find this shortcut's pending index so the browser can re-pick it
         $pendIdx = 0
         foreach ($pe in $pending) { if ([string]$pe.Name -eq $nm) { $pendIdx = [int]$pe.Index; break } }
 
-        $details += @{
-            index    = $pendIdx
-            name     = [string]$s.Name
-            game     = $gameName
-            thumb    = $thumb
-            category = $cat
+        $diagnostic = $null
+        if ($s.Status -eq 'Failed') {
+            if ($s.PSObject.Properties.Name -contains 'FailureDetails' -and $null -ne $s.FailureDetails) {
+                $diagnostic = $s.FailureDetails
+            } else {
+                $failureException = [System.InvalidOperationException]::new($(if ([string]::IsNullOrWhiteSpace([string]$s.Detail)) { 'The operation failed without a captured exception message.' } else { [string]$s.Detail }))
+                $diagnostic = Get-GisFailureDiagnostic -Item $s -Exception $failureException -Stage 'Apply' -IcoPath ''
+            }
+            $failureDetails.Add($diagnostic)
         }
+
+        $launcherType = Get-ShortcutLauncherType -Path ([string]$s.Path) -Target ([string]$s.Target) -Arguments ([string]$s.Arguments) -Url $(if ($s.PSObject.Properties.Name -contains 'InternetUrl') { [string]$s.InternetUrl } else { '' })
+        $details += @{
+            index = $pendIdx
+            name = [string]$s.Name
+            game = $gameName
+            thumb = $thumb
+            category = $cat
+            path = [string]$s.Path
+            launcherType = $launcherType
+            target = [string]$s.Target
+            arguments = [string]$s.Arguments
+            workingDirectory = [string]$s.WorkingDirectory
+            detail = [string]$s.Detail
+            failure = $diagnostic
+        }
+    }
+
+    $failureLogPath = ''
+    try {
+        if ($failureDetails.Count -gt 0) {
+            $failureLogPath = Save-GisFailureDiagnostics -Root $ctx.Root -Failures @($failureDetails.ToArray())
+        }
+    } catch {
+        Write-Log "Could not save structured failure diagnostics: $($_.Exception.Message)" 'ERROR' $true
     }
 
     $total       = @($shortcuts).Count
@@ -1533,6 +1629,8 @@ function Step-WebApply {
             total = $total; matched = $matched; updated = $updated
             placeholder = $placeholder; skipped = $skipped; failed = $failed
             details = $details
+            failures = @($failureDetails.ToArray())
+            failureLogPath = $failureLogPath
         }
     }
 }
@@ -1540,7 +1638,7 @@ function Start-WebScanGameFolder {
     <#
         Full game-library discovery:
         - Existing .lnk shortcuts are inspected and updated in place.
-        - .url launcher files are converted to verified .lnk files.
+        - .url/.website launchers keep their native URI files and receive IconFile/IconIndex.
         - EXE/BAT/CMD and common ROM formats get clean companion .lnk files.
         - Known emulator .lnk targets are reused to build ROM launch commands.
         - Original executables, scripts and ROM files are never modified.
@@ -1594,7 +1692,7 @@ function Start-WebScanGameFolder {
         '.wud','.wux','.wua','.rpx','.nsp','.xci','.nca',
         '.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom'
     )
-    $scanExtensions = @('.lnk','.url','.exe','.bat','.cmd') + $romExtensions
+    $scanExtensions = @('.lnk','.url','.website','.exe','.bat','.cmd','.appref-ms') + $romExtensions
     $allFiles = @()
     try {
         $allFiles = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
@@ -1688,15 +1786,15 @@ function Start-WebScanGameFolder {
         }
     }
 
-    # URL game launchers (Steam, Ubisoft Connect, Epic, EA, Battle.net, Xbox,
-    # and registered custom URI handlers). Keep the original until apply has
-    # created a restorable transaction and verified the replacement .lnk.
-    $convertedUrls = 0
+    # Native Internet Shortcuts (.url) have their own IconFile/IconIndex
+    # fields. Keep them as .url instead of replacing them with an Explorer .lnk
+    # wrapper; this preserves the launch URI, registered protocol and file identity.
+    $nativeUrlShortcuts = 0
     $failedUrls = 0
-    $urlFallbacks = New-Object System.Collections.Generic.List[string]
     foreach ($internetShortcut in @(Get-InternetShortcuts -Folder $Folder)) {
+        $urlPath = [System.IO.Path]::GetFullPath([string]$internetShortcut.Path)
         if ($Session.OnlyNew -and $Session.HasKnownScanInventory -and
-            -not $Session.OnlyNewPaths.ContainsKey(([string]$internetShortcut.Path).ToLowerInvariant())) { continue }
+            -not $Session.OnlyNewPaths.ContainsKey($urlPath.ToLowerInvariant())) { continue }
         if ($files.Count -ge $maxTargets) { $truncated++; continue }
         $alreadyRepresented = $false
         foreach ($existingLink in $existingLinks) {
@@ -1714,33 +1812,11 @@ function Start-WebScanGameFolder {
             } catch { }
         }
         if ($alreadyRepresented) { continue }
-
-        $newLink = Convert-InternetShortcut -Shortcut $internetShortcut -RemoveOriginal:$false
-        if (-not [string]::IsNullOrWhiteSpace([string]$newLink) -and (Test-Path -LiteralPath $newLink -PathType Leaf)) {
-            $newKey = ([string]$newLink).ToLowerInvariant()
-            if (-not $seenPaths.ContainsKey($newKey)) {
-                $seenPaths[$newKey] = $true
-                $files.Add([string]$newLink)
-            }
-            $wasAlreadyThere = $existingLinkPaths.ContainsKey($newKey)
-            $urlSourceByLink[$newKey] = [PSCustomObject]@{
-                SourceUrlPath = [string]$internetShortcut.Path
-                CreatedNow = (-not $wasAlreadyThere)
-            }
-            $convertedUrls++
-        } else {
-            $failedUrls++
-            # Keep source intact. The standard file-association link builder can
-            # still create a launchable companion for the .url file itself.
-            $urlFallbacks.Add([string]$internetShortcut.Path)
-        }
-    }
-    foreach ($fallback in $urlFallbacks) {
-        $key = $fallback.ToLowerInvariant()
-        if ($files.Count -ge $maxTargets) { $truncated++; continue }
+        $key = $urlPath.ToLowerInvariant()
         if (-not $seenPaths.ContainsKey($key)) {
             $seenPaths[$key] = $true
-            $files.Add($fallback)
+            $files.Add($urlPath)
+            $nativeUrlShortcuts++
         }
     }
 
@@ -1752,7 +1828,7 @@ function Start-WebScanGameFolder {
     $helperNamePattern = '^(?i:setup|install|unins\d*|uninstall|crashreportclient|unitycrashhandler(?:64)?|eosoverlayrenderer|easyanticheat|battleye|vc_redist.*|dxsetup|ueprereqsetup|reportcrash|werfault|patcher|updater)(?:$|[-_. ])'
     $helperPathPattern = '[\\/](?i:_commonredist|redist|redistributables|directx|easyanticheat|battleye|crashreporter|crashreports)[\\/]'
     $candidateFiles = @($allFiles | Where-Object {
-        $_.Extension -in @('.exe','.bat','.cmd') -or $_.Extension.ToLowerInvariant() -in $romExtensions
+        $_.Extension -in @('.exe','.bat','.cmd','.appref-ms') -or $_.Extension.ToLowerInvariant() -in $romExtensions
     })
     if ($Session.OnlyNew -and $Session.HasKnownScanInventory) {
         $candidateFiles = @($candidateFiles | Where-Object {
@@ -1822,12 +1898,12 @@ function Start-WebScanGameFolder {
         return @{
             ok = $false
             error = 'No shortcuts, launcher links, game executables, scripts or supported ROM files were found.'
-            convertedUrls = $convertedUrls; failedUrls = $failedUrls
+            convertedUrls = 0; nativeUrlShortcuts = $nativeUrlShortcuts; failedUrls = $failedUrls
             excludedHelpers = $excludedHelpers; alreadyLinked = $alreadyLinked
         }
     }
 
-    Write-Log "Game library scan: $($files.Count) entries, $includedShortcuts existing shortcuts, $convertedUrls launcher URLs, $includedExecutables EXE, $includedScripts scripts, $includedRoms ROMs, $alreadyLinked already linked, $excludedHelpers helper files skipped." 'INFO'
+    Write-Log "Game library scan: $($files.Count) entries, $includedShortcuts existing Shell Links, $nativeUrlShortcuts native Internet Shortcuts, $includedExecutables EXE, $includedScripts scripts, $includedRoms ROMs, $alreadyLinked already linked, $excludedHelpers helper files skipped." 'INFO'
     $result = Start-WebScanFiles -Session $Session -Files @($files.ToArray()) -IconSearchOnly $false
 
     # Start-WebScanFiles remembers the parent of its first item. Restore the
@@ -1876,7 +1952,8 @@ function Start-WebScanGameFolder {
         $result.includedExecutables = $includedExecutables
         $result.includedScripts = $includedScripts
         $result.includedRoms = $includedRoms
-        $result.convertedUrls = $convertedUrls
+        $result.convertedUrls = 0
+        $result.nativeUrlShortcuts = $nativeUrlShortcuts
         $result.failedUrls = $failedUrls
         $result.excludedHelpers = $excludedHelpers
         $result.excludedLauncherApps = $excludedLauncherApps

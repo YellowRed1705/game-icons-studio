@@ -1,0 +1,22 @@
+Game Icons Studio v6.56 — Upgrade Instructions
+
+FROM v6.55
+- You can update directly from the Home screen using Check for updates. The app checks GitHub, verifies the release ZIP's SHA-256 digest, stages the update and restarts through a separate installer.
+- If the app folder is protected (for example, Program Files), Windows will show one administrator approval for the installer. The application itself does not need to run as administrator.
+- If you prefer a manual update, download Game-Icons-Studio-v6.56-Upgrade.zip from the GitHub v6.56 Release and extract it over the existing application folder after closing the app.
+
+WHAT CHANGED
+- Failed results now open detailed per-item errors when you click the Failed tile.
+- Structured diagnostic JSON files are saved in the Logs folder.
+- Native .url/.website launcher shortcuts keep their URL and have IconFile/IconIndex updated directly.
+- GOG, Steam, Epic and other .lnk shortcuts use the Windows Shell Link path; their launch commands are preserved.
+- Protected shortcut operations are retried as one batch after administrator approval.
+
+YOUR DATA
+Settings, API configuration, Cache, Icons, artwork choices, History and Restore Points are not part of the runtime file replacement list. Updated runtime files are backed up under UpdateBackups before installation.
+
+ROLLBACK
+If copying an update file fails, the separate installer attempts to restore all already-replaced files from UpdateBackups. The installer log is saved as Logs/SelfUpdate.log.
+
+CLEAN INSTALL
+New users should download Game-Icons-Studio-v6.56.zip from the GitHub v6.56 Release.
