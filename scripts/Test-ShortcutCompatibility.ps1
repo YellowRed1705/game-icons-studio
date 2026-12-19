@@ -63,7 +63,7 @@ if ($webServerText -notmatch 'OnlyNewPaths\.ContainsKey' -or
     throw 'Only-new filtering must cover .lnk, .url, EXE, script and ROM targets.'
 }
 $shortcutToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1') -Raw
-foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','New-Object -ComObject WScript.Shell','FinalReleaseComObject','Windows did not persist the new icon location')) {
+foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','New-Object -ComObject WScript.Shell','FinalReleaseComObject','Windows did not persist the new icon location','function Test-ShortcutAccessDeniedException','function Invoke-ElevatedShortcutIconUpdates','-Verb RunAs','ACCESS_DENIED:')) {
     if (-not $shortcutToolsText.Contains($token)) { throw "Reliable shortcut icon writing is missing: $token" }
 }
 
@@ -306,6 +306,49 @@ try {
         throw 'Selecting one specific shortcut did not produce exactly one editable scan target.'
     }
 
+    # Launcher-specific commands are opaque to the icon writer. Test common
+    # storefront links, including the GOG Galaxy runGame command from the bug report.
+    $launcherCases = @(
+        @{ Name = 'GOG'; TargetName = 'GalaxyClient.exe'; Arguments = '/command=runGame /gameId=1297352383 /path="F:\Games\Thronebreaker The Witcher Tales"' },
+        @{ Name = 'Steam'; TargetName = 'steam.exe'; Arguments = '-applaunch 123456' },
+        @{ Name = 'Epic'; TargetName = 'EpicGamesLauncher.exe'; Arguments = 'com.epicgames.launcher://apps/example?action=launch&silent=true' },
+        @{ Name = 'Standalone'; TargetName = 'StandaloneGame.exe'; Arguments = '-windowed -profile "My Save"' }
+    )
+    foreach ($case in $launcherCases) {
+        $launcherTarget = Join-Path $testRoot $case.TargetName
+        $launcherLinkPath = Join-Path $testRoot ($case.Name + ' Launcher.lnk')
+        [System.IO.File]::WriteAllText($launcherTarget,'launcher test placeholder')
+        $launcherLink = $shell.CreateShortcut($launcherLinkPath)
+        $launcherLink.TargetPath = $launcherTarget
+        $launcherLink.Arguments = $case.Arguments
+        $launcherLink.WorkingDirectory = $testRoot
+        $launcherLink.Description = 'Keep this launch description'
+        $launcherLink.Hotkey = ''
+        $launcherLink.WindowStyle = 1
+        $launcherLink.Save()
+
+        Set-ShortcutIcon -ShortcutPath $launcherLinkPath -IcoPath $icoPath
+        $launcherVerify = $shell.CreateShortcut($launcherLinkPath)
+        if ([string]$launcherVerify.TargetPath -ne $launcherTarget -or
+            [string]$launcherVerify.Arguments -ne $case.Arguments -or
+            [string]$launcherVerify.WorkingDirectory -ne $testRoot -or
+            [string]$launcherVerify.Description -ne 'Keep this launch description') {
+            throw "$($case.Name) launcher command or metadata changed during its icon update."
+        }
+        if ((Get-ShortcutIconPathFromLocation -IconLocation ([string]$launcherVerify.IconLocation)) -ine $icoPath) {
+            throw "$($case.Name) launcher did not retain its custom icon."
+        }
+    }
+
+    $accessDeniedProbe = [System.UnauthorizedAccessException]::new('Access is denied.')
+    if (-not (Test-ShortcutAccessDeniedException -Exception $accessDeniedProbe)) {
+        throw 'Access-denied errors must be recognized for the one-time elevated retry.'
+    }
+    $ordinaryProbe = [System.IO.FileNotFoundException]::new('File not found.')
+    if (Test-ShortcutAccessDeniedException -Exception $ordinaryProbe) {
+        throw 'A missing file must not be mistaken for an administrator-permission problem.'
+    }
+
     # Verify Undo restores an existing source file and removes a newly created link.
     $backupFolder = Join-Path $testRoot 'backup-transaction'
     New-Item -ItemType Directory -Path $backupFolder -Force | Out-Null
@@ -324,7 +367,7 @@ try {
     Restore-IconBackupFile -FileRecord $newRecord -TransactionFolder $backupFolder
     if (Test-Path -LiteralPath $newShortcut) { throw 'Undo did not remove a newly generated shortcut.' }
 
-    Write-Host 'Compatibility tests passed: native picker, EN/TR/AR UI, embedded-icon serialization, saved-pick defaults, manual single-item edit, path-based only-new inventory, legacy migration, repeat ICO writes, emulator detection, launcher conversion and Undo.'
+    Write-Host 'Compatibility tests passed: native picker, EN/TR/AR UI, embedded-icon serialization, saved-pick defaults, manual single-item edit, path-based only-new inventory, legacy migration, repeat ICO writes, GOG/Steam/Epic/standalone launcher metadata preservation, access-denied classification, emulator detection, launcher conversion and Undo.'
 }
 finally {
     try { if ($shell) { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null } } catch { }
