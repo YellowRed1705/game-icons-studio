@@ -338,7 +338,24 @@ function Restore-IconBackupTransaction {
                         $previousLocation = [string]$entry.PreviousIconLocation
                         $previousIconPath = Get-ShortcutIconPathFromLocation -IconLocation $previousLocation
                         $previousIconIndex = 0
-                        if ($previousLocation -match ',\s*(-?\d+)\s*
+                        if ($previousLocation -match ',\s*(-?\d+)\s*$') {
+                            $previousIconIndex = [int]$matches[1]
+                        }
+                        $null = Set-NativeShellLinkIcon -Path $path -IconPath $previousIconPath -IconIndex $previousIconIndex
+                    } catch {
+                        if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
+                            -not (Test-CurrentProcessIsAdministrator)) {
+                            $elevatedRestoreQueue.Add([PSCustomObject]@{
+                                ShortcutPath = $path
+                                IconLocation = [string]$entry.PreviousIconLocation
+                                Name = [string]$entry.Name
+                            })
+                            Write-Log "Restore needs administrator access; queued for the Unicode worker: $path" 'WARN' $true
+                        } else {
+                            throw
+                        }
+                    }
+                }
             } elseif ([string]$entry.Type -eq 'folder') {
                 $path = [string]$entry.TargetPath
                 if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "Folder no longer exists: $path" }
