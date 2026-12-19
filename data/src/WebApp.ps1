@@ -3899,6 +3899,115 @@ function renderReport(r){
   renderStats(r);
 }
 
+function showFailureDiagnostics(report){
+  var modal = $('failureModal');
+  var list = $('failureList');
+  var pathNode = $('failureLogPath');
+  if (!modal || !list) return;
+  list.textContent = '';
+  var failures = (report && report.failures) || [];
+  if (!failures.length){
+    var empty = document.createElement('div');
+    empty.className = 'gis-failure-card';
+    empty.textContent = 'No detailed exception was returned by this run. Open the application log and check the latest lines.';
+    list.appendChild(empty);
+  }
+  failures.forEach(function(f){
+    var card = document.createElement('section'); card.className = 'gis-failure-card';
+    var title = document.createElement('div'); title.className = 'gis-failure-name'; title.textContent = f.Name || 'Unknown item'; card.appendChild(title);
+    var meta = document.createElement('div'); meta.className = 'gis-failure-meta';
+    meta.textContent = (f.LauncherType || 'Unknown shortcut type') + ' · ' + (f.Stage || 'Apply') + (f.HResult ? ' · '+f.HResult : '');
+    card.appendChild(meta);
+    var location = document.createElement('div'); location.className = 'gis-failure-meta'; location.textContent = f.Path || ''; card.appendChild(location);
+    var message = document.createElement('div'); message.className = 'gis-failure-message'; message.textContent = f.Message || 'No error message was captured.'; card.appendChild(message);
+    var advice = document.createElement('div'); advice.className = 'gis-failure-advice'; advice.textContent = f.Advice || 'Check the application log for more details.'; card.appendChild(advice);
+    var launch = document.createElement('div'); launch.className = 'gis-failure-meta';
+    launch.textContent = 'Target: ' + (f.Target || '(empty)') + '\nArguments: ' + (f.Arguments || '(empty)');
+    card.appendChild(launch);
+    if (f.StackTrace){
+      var stack = document.createElement('details');
+      var summary = document.createElement('summary'); summary.textContent = 'Technical stack trace';
+      var pre = document.createElement('pre'); pre.className = 'gis-failure-stack'; pre.textContent = f.StackTrace;
+      stack.appendChild(summary); stack.appendChild(pre); card.appendChild(stack);
+    }
+    list.appendChild(card);
+  });
+  if (pathNode){
+    pathNode.textContent = report && report.failureLogPath ? ('Detailed JSON log: ' + report.failureLogPath) : 'No separate JSON log was created for this run.';
+  }
+  modal.classList.remove('hidden');
+}
+function closeFailureDiagnostics(){
+  var modal = $('failureModal'); if (modal) modal.classList.add('hidden');
+}
+function copyFailureDiagnostics(){
+  var failures = (state.report && state.report.failures) || [];
+  var textValue = JSON.stringify({failures:failures,logPath:(state.report && state.report.failureLogPath)||''},null,2);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(textValue).then(function(){ alert('Diagnostic report copied.'); }).catch(function(){ window.prompt('Copy diagnostic report:',textValue); });
+  } else { window.prompt('Copy diagnostic report:',textValue); }
+}
+function openFailureLog(){
+  api('/api/open-logs',{file:(state.report && state.report.failureLogPath)||''}).then(function(r){
+    if (!r || !r.ok) alert((r && r.error) || 'Could not open the diagnostic log.');
+  }).catch(function(e){ alert(e.message || 'Could not open the diagnostic log.'); });
+}
+
+var gisUpdateState = { latest:null, currentVersion:'6.56' };
+function setUpdateStatus(message,isError){
+  var node = $('updateStatus');
+  if (node){ node.textContent = message; node.style.borderLeft = isError ? '3px solid var(--bad)' : '3px solid var(--accent2)'; }
+}
+function openUpdateModal(){
+  var modal = $('updateModal'); if (modal) modal.classList.remove('hidden');
+}
+function closeUpdateModal(){
+  var modal = $('updateModal'); if (modal) modal.classList.add('hidden');
+}
+function checkForUpdates(){
+  openUpdateModal();
+  setUpdateStatus('Connecting to GitHub and checking the latest published release…',false);
+  $('installUpdateBtn').style.display = 'none';
+  $('installUpdateBtn').disabled = false;
+  $('updateNotes').classList.add('hidden');
+  api('/api/update-check',{}).then(function(r){
+    if (!r || !r.ok) { setUpdateStatus((r && r.error) || 'GitHub update check failed.',true); return; }
+    gisUpdateState.latest = r;
+    gisUpdateState.currentVersion = r.currentVersion || '6.56';
+    if ($('updateVersionLabel')) $('updateVersionLabel').textContent = 'v' + gisUpdateState.currentVersion;
+    if (r.updateAvailable){
+      setUpdateStatus('Update available: v' + r.latestVersion + ' (currently v' + r.currentVersion + ').',false);
+      $('installUpdateBtn').style.display = '';
+      $('updateNotes').textContent = r.releaseNotes || 'No release notes were provided.';
+      $('updateNotes').classList.remove('hidden');
+    } else {
+      setUpdateStatus('You are using the latest version, v' + r.currentVersion + '.',false);
+      $('updateNotes').textContent = r.releaseNotes || '';
+      if (r.releaseNotes) $('updateNotes').classList.remove('hidden');
+    }
+  }).catch(function(e){ setUpdateStatus((e && e.message) || 'Could not reach GitHub.',true); });
+}
+function openLatestRelease(){
+  var url = (gisUpdateState.latest && gisUpdateState.latest.releaseUrl) || 'https://github.com/YellowRed1705/game-icons-studio/releases/latest';
+  window.open(url,'_blank','noopener');
+}
+function installLatestUpdate(){
+  if (!gisUpdateState.latest || !gisUpdateState.latest.updateAvailable) return;
+  $('installUpdateBtn').disabled = true;
+  setUpdateStatus('Downloading and verifying the update. The app will close and restart automatically.',false);
+  api('/api/update-install',{version:gisUpdateState.latest.latestVersion}).then(function(r){
+    if (!r || !r.ok){
+      $('installUpdateBtn').disabled = false;
+      setUpdateStatus((r && r.error) || 'The update could not be installed.',true);
+      return;
+    }
+    setUpdateStatus('Update prepared. Game Icons Studio is closing now and will restart with v' + gisUpdateState.latest.latestVersion + '.',false);
+  }).catch(function(e){
+    $('installUpdateBtn').disabled = false;
+    setUpdateStatus((e && e.message) || 'The update could not be installed.',true);
+  });
+}
+
 function renderStats(r){
   var box = $('statsBox');
   if (!box) return;
