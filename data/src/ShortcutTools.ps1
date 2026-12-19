@@ -984,6 +984,8 @@ function Get-ShortcutsFromPaths {
         try {
             $fullPath = [System.IO.Path]::GetFullPath($p)
             $extension = [System.IO.Path]::GetExtension($fullPath)
+            $dir = [System.IO.Path]::GetDirectoryName($fullPath)
+            $stem = [System.IO.Path]::GetFileNameWithoutExtension($fullPath)
             if ($extension -ieq '.url' -or $extension -ieq '.website') {
                 $internet = Get-InternetShortcutInfo -Path $fullPath
                 if (-not (Test-SupportedLauncherUri -Url $internet.Url)) { throw "Unsupported or unregistered launcher URI: $($internet.Url)" }
