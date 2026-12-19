@@ -1,0 +1,12 @@
+Game Icons Studio v6.61 — Upgrade Instructions
+
+Normal in-app update from v6.60
+1. Open Game Icons Studio from its normal top-level shortcut or Game Icons Studio.bat.
+2. Open More tools and select Check for updates.
+3. When v6.61 is found, select Install update.
+4. The application closes, installs the verified update, and restarts.
+5. Confirm the application shows v6.61 after it restarts.
+
+This update fixes the Home startup error that appeared after a saved SteamGridDB API key was successfully validated. Your saved API key, icons, libraries, settings and restore points are preserved. Do not create or enter a new API key.
+
+No manual ZIP extraction, copying, or replacement of runtime files is required.
