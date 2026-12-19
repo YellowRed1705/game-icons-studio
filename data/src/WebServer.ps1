@@ -1638,7 +1638,7 @@ function Start-WebScanGameFolder {
     <#
         Full game-library discovery:
         - Existing .lnk shortcuts are inspected and updated in place.
-        - .url launcher files are converted to verified .lnk files.
+        - .url/.website launchers keep their native URI files and receive IconFile/IconIndex.
         - EXE/BAT/CMD and common ROM formats get clean companion .lnk files.
         - Known emulator .lnk targets are reused to build ROM launch commands.
         - Original executables, scripts and ROM files are never modified.
@@ -1692,7 +1692,7 @@ function Start-WebScanGameFolder {
         '.wud','.wux','.wua','.rpx','.nsp','.xci','.nca',
         '.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom'
     )
-    $scanExtensions = @('.lnk','.url','.exe','.bat','.cmd','.appref-ms') + $romExtensions
+    $scanExtensions = @('.lnk','.url','.website','.exe','.bat','.cmd','.appref-ms') + $romExtensions
     $allFiles = @()
     try {
         $allFiles = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
