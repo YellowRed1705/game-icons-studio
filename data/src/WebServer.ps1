@@ -393,8 +393,24 @@ function Invoke-WebRoute {
         $body = $null
         try { $body = $bodyText | ConvertFrom-Json } catch { }
         $requestedVersion = if ($body -and $body.version) { [string]$body.version } else { '' }
-        if ($requestedVersion -notmatch '^\d+\.\d+        Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $true })
-        $Session.Running = $false
+        try {
+            if ([string]::IsNullOrWhiteSpace($requestedVersion)) { throw 'A numeric update version is required.' }
+            [void](Compare-GisVersions -Left $requestedVersion -Right $requestedVersion)
+        } catch {
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'A valid numeric update version is required.' })
+            return
+        }
+        try {
+            $update = Start-GisSelfUpdate -Root $Session.Root -RequestedVersion $requestedVersion
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe $update)
+            if ($update.ok) {
+                Write-Log "Self-update to v$($update.latestVersion) was prepared. Closing the app so the installer can replace runtime files." 'INFO' $true
+                $Session.Running = $false
+            }
+        } catch {
+            Write-Log "Self-update failed: $($_.Exception.Message)" 'ERROR' $true
+            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
+        }
         return
     }
 
