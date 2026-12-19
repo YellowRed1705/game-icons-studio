@@ -174,11 +174,25 @@ if ($primaryHomeIds.Count -ne 2 -or ($primaryHomeIds -join ',') -ne '0,3') {
 }
 $moreToolsMatch = [regex]::Match($homeSection,'(?s)<details id="moreToolsMenu" class="more-tools-menu">(.*?)</details>')
 if (-not $moreToolsMatch.Success) { throw 'The expandable More tools menu is missing or not closed by default.' }
+$headerMatch = [regex]::Match($webAppText,'(?s)<header>(.*?)</header>')
+if (-not $headerMatch.Success) { throw 'The application top panel is missing.' }
+$headerSection = $headerMatch.Groups[1].Value
+if ($headerSection -notmatch 'class="iconbtn update-check-btn"[^>]*id="updateHomeBtn"[^>]*onclick="checkForUpdates\(\)"' -or
+    -not $headerSection.Contains('class="update-check-icon"') -or
+    -not $headerSection.Contains('id="updateAvailableBadge"')) {
+    throw 'Check for updates must be visible in the application header with a refresh icon and update indicator.'
+}
+if ($moreToolsMatch.Groups[1].Value.Contains('id="updateHomeBtn"')) {
+    throw 'Check for updates must not be hidden inside the More tools menu.'
+}
+foreach ($token in @('var gisUpdateCheckInProgress = false;','if(gisUpdateCheckInProgress)','function setUpdateAvailableIndicator','aria-busy','update-check-btn:disabled')) {
+    if (-not $webAppText.Contains($token)) { throw "Update-check reliability guard is missing: $token" }
+}
 $moreToolIds = @([regex]::Matches($moreToolsMatch.Groups[1].Value,'data-home="(\d+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($moreToolIds.Count -ne 6 -or ($moreToolIds -join ',') -ne '1,2,4,5,6,7') {
     throw "All six secondary workflows must remain inside More tools. Found: $($moreToolIds -join ',')."
 }
-foreach ($token in @('id="moreToolsLabel"','id="moreToolsDescription"','id="homeUtilitiesTitle"','id="updateHomeBtn"',"querySelectorAll('#homePrimaryGrid .home-btn')",'moreToolsMenu.contains(e.target)','grid-template-columns:repeat(2,minmax(0,1fr))','grid-template-columns:repeat(3,minmax(0,1fr))')) {
+foreach ($token in @('id="moreToolsLabel"','id="moreToolsDescription"','id="homeUtilitiesTitle"',"querySelectorAll('#homePrimaryGrid .home-btn')",'moreToolsMenu.contains(e.target)','grid-template-columns:repeat(2,minmax(0,1fr))','grid-template-columns:repeat(3,minmax(0,1fr))')) {
     if (-not $webAppText.Contains($token)) { throw "Focused Home screen is missing required UI behavior: $token" }
 }
 foreach ($token in @('moreToolsLabel:','moreToolsDescription:','homeUtilitiesTitle:')) {
@@ -553,15 +567,15 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.61'
-    if ((Compare-GisVersions -Left '6.61' -Right '6.57') -le 0 -or
-        (Compare-GisVersions -Left '6.61' -Right '6.61') -ne 0) {
+    $script:GisVersion = '6.62'
+    if ((Compare-GisVersions -Left '6.62' -Right '6.61') -le 0 -or
+        (Compare-GisVersions -Left '6.62' -Right '6.62') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.61') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.62') { throw 'The self-updater did not read the current runtime version.' }
     $versionFixture = Join-Path $testRoot 'Main-version-fixture.ps1'
-    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.61''', (New-Object System.Text.UTF8Encoding($false)))
-    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.61') {
+    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.62''', (New-Object System.Text.UTF8Encoding($false)))
+    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.62') {
         throw 'The self-updater could not read the packaged Main.ps1 version.'
     }
     [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.58''', (New-Object System.Text.UTF8Encoding($false)))
