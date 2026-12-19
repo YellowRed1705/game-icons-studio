@@ -104,6 +104,12 @@ foreach ($token in @('IShellLinkW','IPersistFileW','000214F9-0000-0000-C000-0000
 foreach ($token in @('UpdateLink','CreateLink','RestoreLink','UrlIcon','Get-NativeShellLinkInfo','Set-NativeShellLinkIcon','Error=$errorText')) {
     if (-not $elevatedWorkerText.Contains($token)) { throw "Unicode elevated shortcut worker is missing: $token" }
 }
+foreach ($token in @('function ConvertFrom-GisElevatedShortcutResultJson','return $results')) {
+    if (-not $shortcutFormatsText.Contains($token)) { throw "Flat elevated result parsing is missing: $token" }
+}
+foreach ($token in @('Resolve-GisInstallationRoot','Merge-GisLegacyUserData','Nested-v6.57-Data-Migration.json','legacyNestedDataRoot')) {
+    if (-not $mainRuntimeText.Contains($token)) { throw "Startup recovery for the nested v6.57 data folder is missing: $token" }
+}
 if ($mainRuntimeText.IndexOf("NativeShellLinks.ps1") -lt 0 -or
     $mainRuntimeText.IndexOf("NativeShellLinks.ps1") -gt $mainRuntimeText.IndexOf("ShortcutTools.ps1")) {
     throw 'NativeShellLinks.ps1 must load before ShortcutTools.ps1.'
