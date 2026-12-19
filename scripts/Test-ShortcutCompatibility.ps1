@@ -244,10 +244,11 @@ try {
     }
     $allInventory = @(Get-GameLibraryInventoryPaths -Folder $inventoryFolder -Mode 'game_files')
     $shortcutInventory = @(Get-GameLibraryInventoryPaths -Folder $inventoryFolder -Mode 'shortcuts')
-    if ($allInventory.Count -ne 3 -or $shortcutInventory.Count -ne 1) {
+    if ($allInventory.Count -ne 6 -or $shortcutInventory.Count -ne 3) {
         throw "Game Library inventory mismatch. game_files=$($allInventory.Count), shortcuts=$($shortcutInventory.Count)."
     }
-    $newInventory = @(Get-NewInventoryPaths -CurrentPaths $allInventory -KnownPaths @($inventoryLnk))
+    $knownLaunchPaths = @($inventoryLnk,$inventoryUrl,$inventoryWebsite,$inventoryClickOnce)
+    $newInventory = @(Get-NewInventoryPaths -CurrentPaths $allInventory -KnownPaths $knownLaunchPaths)
     if ($newInventory.Count -ne 2 -or $newInventory -notcontains $inventoryExe -or $newInventory -notcontains $inventoryRom) {
         throw 'Only-new path comparison did not return the newly added EXE and ROM.'
     }
@@ -258,7 +259,7 @@ try {
     $knownFileMap[$inventoryKey] = $allInventory
     Save-KnownShortcutFiles -Root $testRoot -Map $knownFileMap
     $knownFileReload = Get-KnownShortcutFiles -Root $testRoot
-    if (-not $knownFileReload.ContainsKey($inventoryKey) -or @($knownFileReload[$inventoryKey]).Count -ne 3) {
+    if (-not $knownFileReload.ContainsKey($inventoryKey) -or @($knownFileReload[$inventoryKey]).Count -ne 6) {
         throw 'knownShortcutFiles.json did not persist the Game Library inventory.'
     }
     $legacyKnown = @{}
