@@ -1490,9 +1490,11 @@ function Step-WebApply {
         if ($histEntries.Count -gt 0) { Add-HistoryEntries -Root $ctx.Root -Entries $histEntries }
     } catch { }
 
-    # Build a per-shortcut detail list so the report stats are clickable
-    # in the browser (show the games behind each number, with covers).
+    # Build a detailed, clickable per-item report. The previous report
+    # discarded the reason for failures; v6.56 retains the exact exception,
+    # launcher type, path, launch fields, advice and a persistent JSON log.
     $details = @()
+    $failureDetails = New-Object System.Collections.Generic.List[object]
     foreach ($s in $shortcuts) {
         $nm = [string]$s.NormalizedName
         $isPlaceholder = ($s.Status -eq 'Updated' -and $s.Detail -eq '-> placeholder cover')
@@ -1506,17 +1508,44 @@ function Step-WebApply {
             $thumb = [string]$ctx.SavedChoices[$nm].Url
             $gameName = [string]$ctx.SavedChoices[$nm].GameName
         }
-        # Find this shortcut's pending index so the browser can re-pick it
         $pendIdx = 0
         foreach ($pe in $pending) { if ([string]$pe.Name -eq $nm) { $pendIdx = [int]$pe.Index; break } }
 
-        $details += @{
-            index    = $pendIdx
-            name     = [string]$s.Name
-            game     = $gameName
-            thumb    = $thumb
-            category = $cat
+        $diagnostic = $null
+        if ($s.Status -eq 'Failed') {
+            if ($s.PSObject.Properties.Name -contains 'FailureDetails' -and $null -ne $s.FailureDetails) {
+                $diagnostic = $s.FailureDetails
+            } else {
+                $failureException = [System.InvalidOperationException]::new($(if ([string]::IsNullOrWhiteSpace([string]$s.Detail)) { 'The operation failed without a captured exception message.' } else { [string]$s.Detail }))
+                $diagnostic = Get-GisFailureDiagnostic -Item $s -Exception $failureException -Stage 'Apply' -IcoPath ''
+            }
+            $failureDetails.Add($diagnostic)
         }
+
+        $launcherType = Get-ShortcutLauncherType -Path ([string]$s.Path) -Target ([string]$s.Target) -Arguments ([string]$s.Arguments) -Url $(if ($s.PSObject.Properties.Name -contains 'InternetUrl') { [string]$s.InternetUrl } else { '' })
+        $details += @{
+            index = $pendIdx
+            name = [string]$s.Name
+            game = $gameName
+            thumb = $thumb
+            category = $cat
+            path = [string]$s.Path
+            launcherType = $launcherType
+            target = [string]$s.Target
+            arguments = [string]$s.Arguments
+            workingDirectory = [string]$s.WorkingDirectory
+            detail = [string]$s.Detail
+            failure = $diagnostic
+        }
+    }
+
+    $failureLogPath = ''
+    try {
+        if ($failureDetails.Count -gt 0) {
+            $failureLogPath = Save-GisFailureDiagnostics -Root $ctx.Root -Failures @($failureDetails.ToArray())
+        }
+    } catch {
+        Write-Log "Could not save structured failure diagnostics: $($_.Exception.Message)" 'ERROR' $true
     }
 
     $total       = @($shortcuts).Count
@@ -1533,6 +1562,8 @@ function Step-WebApply {
             total = $total; matched = $matched; updated = $updated
             placeholder = $placeholder; skipped = $skipped; failed = $failed
             details = $details
+            failures = @($failureDetails.ToArray())
+            failureLogPath = $failureLogPath
         }
     }
 }
