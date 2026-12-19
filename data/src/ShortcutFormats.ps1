@@ -203,9 +203,17 @@ try {
     $exists=Test-Path -LiteralPath $path -PathType Leaf
     $link=$wsh.CreateShortcut($path)
     if($exists){
-     if([string]$link.TargetPath -ne [string]$op.TargetPath -or [string]$link.Arguments -ne [string]$op.Arguments -or [string]$link.WorkingDirectory -ne [string]$op.WorkingDirectory){throw 'Refusing to overwrite an unrelated shortcut.'}
+     if([string]$op.Action -eq 'CreateLink' -and
+        ([string]$link.TargetPath -ne [string]$op.TargetPath -or
+         [string]$link.Arguments -ne [string]$op.Arguments -or
+         [string]$link.WorkingDirectory -ne [string]$op.WorkingDirectory)){
+        throw 'Refusing to overwrite an unrelated shortcut.'
+     }
     } else {
-     $link.TargetPath=[string]$op.TargetPath; $link.Arguments=[string]$op.Arguments; $link.WorkingDirectory=[string]$op.WorkingDirectory
+     if([string]$op.Action -eq 'UpdateLink'){throw 'The Shell Link disappeared before the elevated update.'}
+     $link.TargetPath=[string]$op.TargetPath
+     $link.Arguments=[string]$op.Arguments
+     $link.WorkingDirectory=[string]$op.WorkingDirectory
      $created=$true
     }
     $target=[string]$link.TargetPath; $args=[string]$link.Arguments; $working=[string]$link.WorkingDirectory
