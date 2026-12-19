@@ -107,7 +107,9 @@ try {
     $launcher = Join-Path $Root 'Game Icons Studio.bat'
     if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "The new launcher is missing: $launcher" }
     Start-Sleep -Milliseconds 800
-    Start-Process -FilePath $launcher -WorkingDirectory $Root -ErrorAction Stop
+    $commandProcessor = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    if (-not (Test-Path -LiteralPath $commandProcessor -PathType Leaf)) { throw 'Windows command processor was not found to restart the application.' }
+    Start-Process -FilePath $commandProcessor -ArgumentList ('/d /c ""' + $launcher + '""') -WorkingDirectory $Root -ErrorAction Stop
     Write-UpdateLog 'Restarted the application.'
 } catch {
     Write-UpdateLog $_.Exception.Message 'ERROR'
