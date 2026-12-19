@@ -298,6 +298,11 @@ function Start-GisSelfUpdate {
         [Parameter(Mandatory)][string]$Root,
         [Parameter(Mandatory)][string]$RequestedVersion
     )
+    # Main.ps1's Root parameter is the app's data directory (app\data),
+    # while archive entries are relative to the installation directory (app).
+    $dataRoot = [System.IO.Path]::GetFullPath($Root)
+    $installRoot = Resolve-GisInstallationRoot -DataRoot $dataRoot
+
     $currentVersion = Get-GisCurrentVersion
     $latest = Get-GisLatestReleaseInfo -CurrentVersion $currentVersion
     if (-not $latest.updateAvailable) { throw "This installation is already current (v$currentVersion)." }
@@ -331,13 +336,16 @@ function Start-GisSelfUpdate {
         if (-not (Test-Path -LiteralPath $installerSource -PathType Leaf)) { throw 'The bundled self-update installer is missing from this version.' }
         $installerCopy = Join-Path $tempFolder 'GisUpdateInstaller.ps1'
         Copy-Item -LiteralPath $installerSource -Destination $installerCopy -Force
+        $migrationModuleSource = Join-Path $PSScriptRoot 'SelfUpdate.ps1'
+        if (-not (Test-Path -LiteralPath $migrationModuleSource -PathType Leaf)) { throw 'The data migration helper is missing from this version.' }
+        Copy-Item -LiteralPath $migrationModuleSource -Destination (Join-Path $tempFolder 'SelfUpdate.ps1') -Force
 
         $parentProcessId = $PID
         $installDirs = @(
-            $Root,
-            (Join-Path $Root 'data'),
-            (Join-Path $Root 'data/src'),
-            (Join-Path $Root 'data/Assets')
+            $installRoot,
+            (Join-Path $installRoot 'data'),
+            (Join-Path $installRoot 'data/src'),
+            (Join-Path $installRoot 'data/Assets')
         ) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
         $needsElevation = $false
         foreach ($dir in $installDirs) {
@@ -357,7 +365,9 @@ function Start-GisSelfUpdate {
             '-File',
             ('"' + $installerCopy + '"'),
             '-Root',
-            ('"' + [System.IO.Path]::GetFullPath($Root) + '"'),
+            ('"' + [System.IO.Path]::GetFullPath($installRoot) + '"'),
+            '-LegacyDataRoot',
+            ('"' + [System.IO.Path]::GetFullPath($dataRoot) + '"'),
             '-Stage',
             ('"' + [System.IO.Path]::GetFullPath($stageFolder) + '"'),
             '-Version',
@@ -378,6 +388,7 @@ function Start-GisSelfUpdate {
             latestVersion = [string]$latest.latestVersion
             installerProcessId = [int]$process.Id
             requiresAdministrator = [bool]$needsElevation
+            installationRoot = [string]$installRoot
         }
     } catch {
         try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
