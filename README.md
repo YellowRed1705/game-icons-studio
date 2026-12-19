@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.54
+# Game Icons Studio v6.55
 
 ### From generic icons to a game shelf.
 
@@ -58,10 +58,23 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.54
+## What's new in v6.30–v6.55
 
 <details open>
-<summary><strong>v6.54 — retire Flag Badges and restore the original icon pipeline</strong></summary>
+<summary><strong>v6.55 — protected shortcut permissions and universal launcher icon updates</strong></summary>
+
+- Applies custom artwork to standard Windows `.lnk` shortcuts regardless of whether they launch GOG Galaxy, Steam, Epic Games, Ubisoft Connect, EA, Xbox, Battle.net, a standalone game or another launcher.
+- Keeps the shortcut's original target, command-line arguments, working directory, description, hotkey and window style. Only its icon location is changed.
+- Tries normal user permissions first. If Windows explicitly denies access to an existing shortcut, the item is queued and the app requests one administrator approval for the protected shortcuts as a batch.
+- Does not elevate the whole application, request administrator rights for ordinary folders, or change permissions/ownership of shortcut files.
+- Verifies the icon location and launch settings after writing. If UAC is cancelled or an elevated write fails, the item is reported as failed and the original shortcut remains eligible for retry.
+- Adds regression coverage for GOG Galaxy `runGame` arguments, Steam, Epic and standalone launch commands, plus access-denied classification.
+
+</details>
+
+
+<details open>
+<summary><strong>v6.55 — retire Flag Badges and restore the original icon pipeline</strong></summary>
 
 - Removes the Flag Badges experiment from the running application: no badge manager, rendering modules, browser controls, server endpoints or special ICO pipeline.
 - Restores the original shortcut/icon conversion flow and keeps the independent Review grid alignment improvements.
