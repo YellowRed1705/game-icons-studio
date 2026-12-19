@@ -1670,8 +1670,6 @@ function Start-WebScanGameFolder {
     $urlSourceByLink = @{}
     $launchConfigBySource = @{}
     $programIconPaths = @{}
-    $wsh = Get-WshShell
-
     $emulatorProfiles = @(
         @{ Family='cemu'; Pattern='^(?i:cemu)(?:[-_].*)?$'; Extensions=@('.wud','.wux','.wua','.rpx'); Prefix='-g' },
         @{ Family='ryujinx'; Pattern='^(?i:ryujinx|ryubing)$'; Extensions=@('.nsp','.xci','.nca'); Prefix='' },
@@ -1713,8 +1711,8 @@ function Start-WebScanGameFolder {
         $existingLinkPaths[$linkPathKey] = $true
         $existingLinkNames[[System.IO.Path]::GetFileNameWithoutExtension($linkFile.Name).ToLowerInvariant()] = $true
         try {
-            $link = $wsh.CreateShortcut($linkFile.FullName)
-            $target = [string]$link.TargetPath
+            $link = Get-NativeShellLinkInfo -Path $linkFile.FullName
+            $target = [string]$link.Target
             $targetLeaf = ''
             if (-not [string]::IsNullOrWhiteSpace($target)) {
                 try { $target = [System.IO.Path]::GetFullPath($target) } catch { }
@@ -1760,8 +1758,8 @@ function Start-WebScanGameFolder {
         $skipAsLauncherUtility = $false
         $isEmulatorAppShortcut = $false
         try {
-            $link = $wsh.CreateShortcut($linkFile.FullName)
-            $target = [string]$link.TargetPath
+            $link = Get-NativeShellLinkInfo -Path $linkFile.FullName
+            $target = [string]$link.Target
             $targetLeaf = [System.IO.Path]::GetFileNameWithoutExtension($target)
             $arguments = [string]$link.Arguments
             if ([string]::IsNullOrWhiteSpace($arguments)) {
@@ -1799,8 +1797,8 @@ function Start-WebScanGameFolder {
         $alreadyRepresented = $false
         foreach ($existingLink in $existingLinks) {
             try {
-                $existing = $wsh.CreateShortcut($existingLink.FullName)
-                if ([string]$existing.TargetPath -ieq (Join-Path $env:WINDIR 'explorer.exe') -and
+                $existing = Get-NativeShellLinkInfo -Path $existingLink.FullName
+                if ([string]$existing.Target -ieq (Join-Path $env:WINDIR 'explorer.exe') -and
                     ([string]$existing.Arguments).IndexOf([string]$internetShortcut.Url,[System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
                     $alreadyRepresented = $true
                     break
