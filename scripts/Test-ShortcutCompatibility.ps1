@@ -223,6 +223,18 @@ try {
     # Path inventory detects same-name items from their distinct full paths.
     $inventoryFolder = Join-Path $testRoot 'inventory'
     New-Item -ItemType Directory -Path $inventoryFolder -Force | Out-Null
+    $inventoryUrl = Join-Path $inventoryFolder 'Steam Game.url'
+    $inventoryWebsite = Join-Path $inventoryFolder 'Epic Game.website'
+    $inventoryClickOnce = Join-Path $inventoryFolder 'ClickOnce Game.appref-ms'
+    [System.IO.File]::WriteAllText($inventoryUrl,("[InternetShortcut]" + [Environment]::NewLine + "URL=steam://rungameid/98765"))
+    [System.IO.File]::WriteAllText($inventoryWebsite,("[InternetShortcut]" + [Environment]::NewLine + "URL=com.epicgames.launcher://apps/test?action=launch"))
+    [System.IO.File]::WriteAllText($inventoryClickOnce,'ClickOnce test placeholder')
+    $gameInventoryPaths = @(Get-GameLibraryInventoryPaths -Folder $inventoryFolder -Mode game_files)
+    foreach ($expectedPath in @($inventoryUrl,$inventoryWebsite,$inventoryClickOnce)) {
+        if (-not ($gameInventoryPaths | Where-Object { [string]::Equals([string]$_,[string]$expectedPath,[System.StringComparison]::OrdinalIgnoreCase) })) {
+            throw "Game Library inventory did not include the shortcut format: $expectedPath"
+        }
+    }
     $inventoryLnk = Join-Path $inventoryFolder 'Existing Game.lnk'
     $inventoryExe = Join-Path $inventoryFolder 'New Game.exe'
     $inventoryRom = Join-Path $inventoryFolder 'New Game.nsp'
