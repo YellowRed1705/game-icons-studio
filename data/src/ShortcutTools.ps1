@@ -205,7 +205,6 @@ try {
             $shortcutPath = [System.IO.Path]::GetFullPath($shortcutPath)
             if ([System.IO.Path]::GetExtension($shortcutPath) -ine '.lnk') { throw 'Only .lnk shortcuts can be updated by this helper.' }
             if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw "Shortcut not found: $shortcutPath" }
-            if (-not (Test-Path -LiteralPath $icoPath -PathType Leaf)) { throw "Icon file not found: $icoPath" }
 
             $attributes = [System.IO.File]::GetAttributes($shortcutPath)
             $wasReadOnly = (($attributes -band [System.IO.FileAttributes]::ReadOnly) -ne 0)
@@ -239,7 +238,19 @@ try {
             $persistedIcon = [string]$verify.IconLocation
             if (-not [string]::IsNullOrWhiteSpace([string]$update.ExpectedIconPath)) {
                 $persistedPath = $persistedIcon
-                if ($persistedIcon -match '^"(?<path>.*)",-?\d+
+                if ($persistedIcon -match '^"(?<path>.*)",-?\d+$') {
+                    $persistedPath = [string]$matches['path']
+                } elseif ($persistedIcon -match '^(?<path>.*),-?\d+$') {
+                    $persistedPath = ([string]$matches['path']).Trim('"')
+                } else {
+                    $persistedPath = $persistedIcon.Trim('"')
+                }
+                if ($persistedPath -ine [string]$update.ExpectedIconPath) {
+                    throw "Windows did not persist the new icon location. Expected '$([string]$update.ExpectedIconPath)', received '$persistedIcon'."
+                }
+            } elseif ($persistedIcon -cne [string]$update.IconLocation) {
+                throw "Windows did not restore the previous icon location. Expected '$([string]$update.IconLocation)', received '$persistedIcon'."
+            }
             $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $true; Error = '' })
         } catch {
             $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $false; Error = $_.Exception.Message })
