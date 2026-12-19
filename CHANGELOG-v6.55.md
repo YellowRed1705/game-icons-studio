@@ -9,6 +9,7 @@
 - Read-only file attributes are temporarily cleared when required and restored afterwards.
 - Cancelling UAC or failing the elevated write is reported per shortcut; it does not silently mark the item as updated.
 - Undo / Restore uses the same one-time elevated batch when protected shortcuts need their previous icon locations restored.
+- If UAC is cancelled or any protected restore fails, the restore point remains available for another attempt.
 - Does not change file ownership, ACLs, installed game files or launcher configuration.
 
 ## Launcher compatibility
