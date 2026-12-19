@@ -882,6 +882,24 @@ function Get-ShortcutsFromPaths {
         try {
             $fullPath = [System.IO.Path]::GetFullPath($p)
             $extension = [System.IO.Path]::GetExtension($fullPath)
+            if ($extension -ieq '.url' -or $extension -ieq '.website') {
+                $internet = Get-InternetShortcutInfo -Path $fullPath
+                if (-not (Test-SupportedLauncherUri -Url $internet.Url)) { throw "Unsupported or unregistered launcher URI: $($internet.Url)" }
+                $results.Add([PSCustomObject]@{
+                    Path = $fullPath
+                    Name = $stem
+                    Target = [string]$internet.Url
+                    Arguments = ''
+                    WorkingDirectory = $dir
+                    IconLocation = if ([string]::IsNullOrWhiteSpace($internet.IconFile)) { '' } else { '"' + [string]$internet.IconFile + '",' + [int]$internet.IconIndex }
+                    InternetUrl = [string]$internet.Url
+                    IsInternetShortcut = $true
+                    NormalizedName = $null
+                    Status = 'Pending'
+                    Detail = 'Native Internet Shortcut; URL and launcher protocol stay unchanged.'
+                })
+                continue
+            }
             if ($extension -ieq '.lnk') {
                 $lnk = $wsh.CreateShortcut($fullPath)
                 $results.Add([PSCustomObject]@{
