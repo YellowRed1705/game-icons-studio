@@ -1692,7 +1692,7 @@ function Start-WebScanGameFolder {
         '.wud','.wux','.wua','.rpx','.nsp','.xci','.nca',
         '.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom'
     )
-    $scanExtensions = @('.lnk','.url','.exe','.bat','.cmd') + $romExtensions
+    $scanExtensions = @('.lnk','.url','.exe','.bat','.cmd','.appref-ms') + $romExtensions
     $allFiles = @()
     try {
         $allFiles = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
@@ -1828,7 +1828,7 @@ function Start-WebScanGameFolder {
     $helperNamePattern = '^(?i:setup|install|unins\d*|uninstall|crashreportclient|unitycrashhandler(?:64)?|eosoverlayrenderer|easyanticheat|battleye|vc_redist.*|dxsetup|ueprereqsetup|reportcrash|werfault|patcher|updater)(?:$|[-_. ])'
     $helperPathPattern = '[\\/](?i:_commonredist|redist|redistributables|directx|easyanticheat|battleye|crashreporter|crashreports)[\\/]'
     $candidateFiles = @($allFiles | Where-Object {
-        $_.Extension -in @('.exe','.bat','.cmd') -or $_.Extension.ToLowerInvariant() -in $romExtensions
+        $_.Extension -in @('.exe','.bat','.cmd','.appref-ms') -or $_.Extension.ToLowerInvariant() -in $romExtensions
     })
     if ($Session.OnlyNew -and $Session.HasKnownScanInventory) {
         $candidateFiles = @($candidateFiles | Where-Object {
