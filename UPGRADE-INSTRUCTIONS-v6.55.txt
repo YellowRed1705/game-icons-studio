@@ -6,6 +6,7 @@ WHAT CHANGED
 - The whole application is not elevated. Ordinary shortcuts do not trigger UAC.
 - GOG Galaxy, Steam, Epic Games, Ubisoft Connect, EA, Xbox, Battle.net, standalone games and other standard Windows shortcuts use the same icon update path.
 - The icon update preserves the original target, arguments, working directory, description, hotkey and window style.
+- Undo / Restore can also request the same one-time approval to restore icons in protected shortcut folders.
 - Adds verification and regression tests for launcher shortcut metadata.
 
 UPGRADE FROM v6.54
@@ -19,7 +20,7 @@ YOUR DATA
 The upgrade preserves your local settings, browser profile, SteamGridDB key, Cache, Icons, artwork choices, History and Restore Points. It does not modify installed games, game files, shortcut launch commands or existing shortcuts until you choose to apply a new icon.
 
 ADMINISTRATOR APPROVAL
-You should not need to run the program as administrator. A UAC prompt appears only if Windows denies access to one or more existing .lnk files. One approval covers the queued shortcut updates. Cancelling the prompt leaves those protected shortcuts unchanged and reports them as failed so you can retry.
+You should not need to run the program as administrator. A UAC prompt appears only if Windows denies access to one or more existing .lnk files. One approval covers the queued shortcut updates (and protected shortcut restores during Undo / Restore). Cancelling the prompt leaves those protected shortcuts unchanged and reports them as failed so you can retry.
 
 CLEAN INSTALL
 New users should download Game-Icons-Studio-v6.55.zip from the v6.55 release page.
