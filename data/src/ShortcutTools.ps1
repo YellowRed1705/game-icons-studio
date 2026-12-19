@@ -183,7 +183,7 @@ function Invoke-ElevatedShortcutIconUpdates {
     # return the verified result without granting access to the full user TEMP.
     try {
         $tempAcl = Get-Acl -LiteralPath $tempFolder -ErrorAction Stop
-        $adminSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
+        $adminSid = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
         $adminRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
             $adminSid,
             [System.Security.AccessControl.FileSystemRights]::Modify,
