@@ -177,6 +177,26 @@ function Invoke-ElevatedShortcutIconUpdates {
 
     $tempFolder = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Elevated-Icons-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tempFolder -Force -ErrorAction Stop | Out-Null
+    # Standard-user UAC prompts may request credentials for a different local
+    # administrator account. Grant the Administrators group access to this
+    # short-lived exchange folder so that account can read the payload and
+    # return the verified result without granting access to the full user TEMP.
+    try {
+        $tempAcl = Get-Acl -LiteralPath $tempFolder -ErrorAction Stop
+        $adminSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
+        $adminRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+            $adminSid,
+            [System.Security.AccessControl.FileSystemRights]::Modify,
+            ([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit),
+            [System.Security.AccessControl.PropagationFlags]::None,
+            [System.Security.AccessControl.AccessControlType]::Allow
+        )
+        [void]$tempAcl.AddAccessRule($adminRule)
+        Set-Acl -LiteralPath $tempFolder -AclObject $tempAcl -ErrorAction Stop
+    } catch {
+        Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue
+        throw "Could not prepare the temporary elevated-update exchange folder: $($_.Exception.Message)"
+    }
     $payloadPath = Join-Path $tempFolder 'updates.json'
     $resultPath = Join-Path $tempFolder 'results.json'
 
