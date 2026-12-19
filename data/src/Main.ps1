@@ -710,7 +710,6 @@ function Invoke-ApplyPipeline {
 
     $applyDone = 0
     $applyTotal = @($Shortcuts).Count
-    $elevationQueue = New-Object System.Collections.Generic.List[object]
     $fileElevationQueue = New-Object System.Collections.Generic.List[object]
     Send-ApplyProgress -Callback $ProgressCallback -Phase 'apply' -Current 0 -Total $applyTotal -Label 'Applying icons to shortcuts' -Status 'running'
     foreach ($s in $Shortcuts) {
@@ -789,14 +788,16 @@ function Invoke-ApplyPipeline {
                 -not (Test-CurrentProcessIsAdministrator) -and
                 ($isExistingShortcut -or $isInternetShortcut -or $isGeneratedFileShortcut)) {
                 if ($isExistingShortcut) {
-                    $elevationQueue.Add([PSCustomObject]@{
-                        ShortcutPath = [string]$s.Path
+                    $operation = [PSCustomObject]@{
+                        Action = 'UpdateLink'
+                        Path = [string]$s.Path
                         IcoPath = [string]$r.IcoPath
                         Item = $s
-                    })
+                    }
+                    $fileElevationQueue.Add($operation)
                     $s.Status = 'Pending'
                     $s.Detail = 'Waiting for one administrator approval to update this protected Shell Link.'
-                    Write-Log "Protected Shell Link queued for the administrator retry: $($s.Path)" 'WARN' $true
+                    Write-Log "Protected Shell Link queued for the shared administrator batch: $($s.Path)" 'WARN' $true
                 } else {
                     if ($isInternetShortcut) {
                         $operation = [PSCustomObject]@{
@@ -854,44 +855,6 @@ function Invoke-ApplyPipeline {
                 $s | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $s -Exception $_.Exception -Stage 'Apply icon' -IcoPath ([string]$r.IcoPath)) -Force
                 Write-Log "Failed to update '$($s.Name)': $($_.Exception.Message)" 'ERROR' $true
             }
-        }
-    }
-
-    if ($elevationQueue.Count -gt 0) {
-        try {
-            $elevatedUpdates = @(
-                foreach ($queued in $elevationQueue) {
-                    [PSCustomObject]@{ ShortcutPath = $queued.ShortcutPath; IcoPath = $queued.IcoPath }
-                }
-            )
-            $elevatedResults = @(Invoke-ElevatedShortcutIconUpdates -Updates $elevatedUpdates)
-            foreach ($queued in $elevationQueue) {
-                $result = $elevatedResults | Where-Object {
-                    [string]::Equals([string]$_.ShortcutPath,[string]$queued.ShortcutPath,[System.StringComparison]::OrdinalIgnoreCase)
-                } | Select-Object -First 1
-                if ($null -ne $result -and [bool]$result.Success) {
-                    $queued.Item.Status = 'Updated'
-                    $queued.Item.Detail = '-> ' + [System.IO.Path]::GetFileName($queued.IcoPath) + ' (administrator approval)'
-                    Write-Log "Updated with administrator approval: $($queued.Item.Name)" 'OK' $true
-                } else {
-                    $queued.Item.Status = 'Failed'
-                    $queued.Item.Detail = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
-                        [string]$result.Error
-                    } else {
-                        'The elevated helper did not return a verified result for this shortcut.'
-                    }
-                    $failureException = [System.InvalidOperationException]::new([string]$queued.Item.Detail)
-                    $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $failureException -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
-                    Write-Log "Elevated update failed for '$($queued.Item.Name)': $($queued.Item.Detail)" 'ERROR' $true
-                }
-            }
-        } catch {
-            foreach ($queued in $elevationQueue) {
-                $queued.Item.Status = 'Failed'
-                $queued.Item.Detail = $_.Exception.Message
-                $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $_.Exception -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
-            }
-            Write-Log "The elevated shortcut batch did not complete: $($_.Exception.Message)" 'ERROR' $true
         }
     }
 
