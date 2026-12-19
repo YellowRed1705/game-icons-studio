@@ -172,9 +172,8 @@ function New-IconBackupTransaction {
                     $filePaths.Add($targetPath)
                 }
                 if ($shortcutExisted -and -not $isInternetShortcut) {
-                    $wsh = Get-WshShell
-                    $lnk = $wsh.CreateShortcut($targetPath)
-                    $entry.PreviousIconLocation = [string]$lnk.IconLocation
+                    $lnk = Get-NativeShellLinkInfo -Path $targetPath
+                    $entry.PreviousIconLocation = [string]$lnk.IconPath + ',' + [string]$lnk.IconIndex
                 }
 
                 # Generated file/ROM shortcuts are removed by Undo when new.
@@ -335,11 +334,102 @@ function Restore-IconBackupTransaction {
                 $shouldRestoreLink = ([string]$entry.Type -eq 'shortcut') -or [bool]$entry.ShortcutExisted
                 if ($shouldRestoreLink) {
                     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Shortcut no longer exists: $path" }
-                    $wsh = Get-WshShell
-                    $lnk = $wsh.CreateShortcut($path)
                     try {
-                        $lnk.IconLocation = [string]$entry.PreviousIconLocation
-                        $lnk.Save()
+                        $previousLocation = [string]$entry.PreviousIconLocation
+                        $previousIconPath = Get-ShortcutIconPathFromLocation -IconLocation $previousLocation
+                        $previousIconIndex = 0
+                        if ($previousLocation -match ',\s*(-?\d+)\s*
+            } elseif ([string]$entry.Type -eq 'folder') {
+                $path = [string]$entry.TargetPath
+                if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "Folder no longer exists: $path" }
+                (Get-Item -LiteralPath $path -Force -ErrorAction Stop).Attributes = [System.IO.FileAttributes][int]$entry.PreviousFolderAttributes
+            } else {
+                throw 'Unknown target type in restore point.'
+            }
+            $restored++
+        } catch {
+            $failures.Add("$([string]$entry.Name): $($_.Exception.Message)")
+            Write-Log "Restore failed for '$([string]$entry.Name)': $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
+    if ($elevatedRestoreQueue.Count -gt 0) {
+        try {
+            $restoreUpdates = @(
+                foreach ($queued in $elevatedRestoreQueue) {
+                    [PSCustomObject]@{
+                        ShortcutPath = [string]$queued.ShortcutPath
+                        IconLocation = [string]$queued.IconLocation
+                    }
+                }
+            )
+            $restoreResults = @(Invoke-ElevatedShortcutIconUpdates -Updates $restoreUpdates)
+            foreach ($queued in $elevatedRestoreQueue) {
+                $result = $restoreResults | Where-Object {
+                    [string]::Equals([string]$_.ShortcutPath,[string]$queued.ShortcutPath,[System.StringComparison]::OrdinalIgnoreCase)
+                } | Select-Object -First 1
+                if ($null -eq $result -or -not [bool]$result.Success) {
+                    $restored--
+                    $message = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
+                        [string]$result.Error
+                    } else {
+                        'The elevated restore helper did not return a verified result.'
+                    }
+                    $failures.Add("$([string]$queued.Name): $message")
+                    Write-Log "Elevated restore failed for '$([string]$queued.Name)': $message" 'ERROR' $true
+                } else {
+                    Write-Log "Restored shortcut icon with administrator approval: $([string]$queued.Name)" 'OK' $true
+                }
+            }
+        } catch {
+            foreach ($queued in $elevatedRestoreQueue) {
+                $restored--
+                $failures.Add("$([string]$queued.Name): $($_.Exception.Message)")
+            }
+            Write-Log "The elevated Restore batch did not complete: $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
+    if ($failures.Count -eq 0 -and $restored -gt 0) {
+        $manifest.RestoredAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    } else {
+        # A cancelled/failed restore stays available for a retry. Keep an
+        # earlier successful restore timestamp if this is a later retry.
+        $manifest.RestoredAt = $previousRestoredAt
+    }
+    $restoreResult = [ordered]@{ RestoredCount = $restored; FailedCount = $failures.Count }
+    if ($manifest.PSObject.Properties.Name -contains 'RestoreResult') {
+        $manifest.RestoreResult = $restoreResult
+    } else {
+        # v6.54 and earlier restore-point manifests do not carry this field.
+        Add-Member -InputObject $manifest -MemberType NoteProperty -Name RestoreResult -Value $restoreResult
+    }
+    try { Save-IconBackupManifest -TransactionFolder $transactionFolder -Manifest $manifest } catch { }
+    if ($restored -gt 0) { try { Update-ExplorerIcons } catch { } }
+
+    $ok = ($failures.Count -eq 0 -and $restored -gt 0)
+    $message = if ($ok) { "Restored $restored item(s) to their previous icon state." } else { "Restored $restored item(s); $($failures.Count) item(s) could not be restored." }
+    return @{ ok = $ok; message = $message; restoredCount = $restored; failedCount = $failures.Count; failures = @($failures.ToArray()) }
+}
+
+
+function Restore-LatestIconBackupTransaction {
+    <#
+        One-action Undo. Selects the newest restore point that has not already
+        been restored and replays the same verified transaction restore logic.
+    #>
+    param([Parameter(Mandatory)][string]$Root)
+
+    $candidates = @(Get-IconBackupTransactions -Root $Root -Limit 100 |
+        Where-Object { [string]::IsNullOrWhiteSpace([string]$_.RestoredAt) } |
+        Sort-Object { [datetime]::Parse([string]$_.CreatedAt) } -Descending)
+    if ($candidates.Count -eq 0) {
+        return @{ ok = $false; error = 'There is no unused restore point to undo.'; restoredCount = 0; failedCount = 0; failures = @() }
+    }
+    return Restore-IconBackupTransaction -Root $Root -Id ([string]$candidates[0].Id)
+}
+) { $previousIconIndex = [int]$matches[1] }
+                        $null = Set-NativeShellLinkIcon -Path $path -IconPath $previousIconPath -IconIndex $previousIconIndex
                     } catch {
                         if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
                             -not (Test-CurrentProcessIsAdministrator)) {
@@ -348,13 +438,9 @@ function Restore-IconBackupTransaction {
                                 IconLocation = [string]$entry.PreviousIconLocation
                                 Name = [string]$entry.Name
                             })
-                            Write-Log "Restore needs administrator access; queued for the one-time batch prompt: $path" 'WARN' $true
+                            Write-Log "Restore needs administrator access; queued for the one-time Unicode worker: $path" 'WARN' $true
                         } else {
                             throw
-                        }
-                    } finally {
-                        if ($null -ne $lnk -and [System.Runtime.InteropServices.Marshal]::IsComObject($lnk)) {
-                            try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($lnk) } catch { }
                         }
                     }
                 }
