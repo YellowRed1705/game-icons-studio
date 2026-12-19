@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.60
+# Game Icons Studio v6.61
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,17 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.60
+## What's new in v6.30–v6.61
+
+<details open>
+<summary><strong>v6.61 — fix API-key startup handoff</strong></summary>
+
+- Fixes the Home-screen DOM lookup that could throw after the local server had already validated a saved SteamGridDB API key.
+- Separates local-server request failures from client-side Home initialization errors, so the UI no longer misreports a JavaScript error as a server connection problem.
+- Preserves the saved API key and all existing user data during startup recovery.
+- Keeps the focused v6.60 Home layout and all six secondary workflows unchanged.
+
+</details>
 
 <details open>
 <summary><strong>v6.60 — a cleaner, focused home screen</strong></summary>
@@ -390,7 +400,7 @@ These release notes are an addition to the original introduction above. The logo
 
 </details>
 
-See the complete [CHANGELOG-v6.60.md](CHANGELOG-v6.60.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
+See the complete [CHANGELOG-v6.61.md](CHANGELOG-v6.61.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
 
 ## Requirements
 
