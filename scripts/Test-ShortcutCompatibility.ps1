@@ -154,7 +154,7 @@ if (-not $webAppText.Contains('onclick="toggleLang()"') -or
 $homeSectionMatch = [regex]::Match($webAppText,'(?s)<!-- HOME -->(.*?)<!-- HISTORY -->')
 if (-not $homeSectionMatch.Success) { throw 'The Home screen markup could not be isolated for regression checks.' }
 $homeSection = $homeSectionMatch.Groups[1].Value
-$primaryGridMatch = [regex]::Match($homeSection,'(?s)<div class="home-grid" id="homePrimaryGrid">(.*?)</div>')
+$primaryGridMatch = [regex]::Match($homeSection,'(?s)<div class="home-grid" id="homePrimaryGrid">(.*?)</div>\s*<details id="moreToolsMenu"')
 if (-not $primaryGridMatch.Success) { throw 'The two-card primary Home grid is missing.' }
 $primaryHomeIds = @([regex]::Matches($primaryGridMatch.Groups[1].Value,'data-home="(\d+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($primaryHomeIds.Count -ne 2 -or ($primaryHomeIds -join ',') -ne '0,3') {
