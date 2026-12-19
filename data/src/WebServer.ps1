@@ -1688,15 +1688,15 @@ function Start-WebScanGameFolder {
         }
     }
 
-    # URL game launchers (Steam, Ubisoft Connect, Epic, EA, Battle.net, Xbox,
-    # and registered custom URI handlers). Keep the original until apply has
-    # created a restorable transaction and verified the replacement .lnk.
-    $convertedUrls = 0
+    # Native Internet Shortcuts (.url) have their own IconFile/IconIndex
+    # fields. Keep them as .url instead of replacing them with an Explorer .lnk
+    # wrapper; this preserves the launch URI, registered protocol and file identity.
+    $nativeUrlShortcuts = 0
     $failedUrls = 0
-    $urlFallbacks = New-Object System.Collections.Generic.List[string]
     foreach ($internetShortcut in @(Get-InternetShortcuts -Folder $Folder)) {
+        $urlPath = [System.IO.Path]::GetFullPath([string]$internetShortcut.Path)
         if ($Session.OnlyNew -and $Session.HasKnownScanInventory -and
-            -not $Session.OnlyNewPaths.ContainsKey(([string]$internetShortcut.Path).ToLowerInvariant())) { continue }
+            -not $Session.OnlyNewPaths.ContainsKey($urlPath.ToLowerInvariant())) { continue }
         if ($files.Count -ge $maxTargets) { $truncated++; continue }
         $alreadyRepresented = $false
         foreach ($existingLink in $existingLinks) {
@@ -1714,33 +1714,11 @@ function Start-WebScanGameFolder {
             } catch { }
         }
         if ($alreadyRepresented) { continue }
-
-        $newLink = Convert-InternetShortcut -Shortcut $internetShortcut -RemoveOriginal:$false
-        if (-not [string]::IsNullOrWhiteSpace([string]$newLink) -and (Test-Path -LiteralPath $newLink -PathType Leaf)) {
-            $newKey = ([string]$newLink).ToLowerInvariant()
-            if (-not $seenPaths.ContainsKey($newKey)) {
-                $seenPaths[$newKey] = $true
-                $files.Add([string]$newLink)
-            }
-            $wasAlreadyThere = $existingLinkPaths.ContainsKey($newKey)
-            $urlSourceByLink[$newKey] = [PSCustomObject]@{
-                SourceUrlPath = [string]$internetShortcut.Path
-                CreatedNow = (-not $wasAlreadyThere)
-            }
-            $convertedUrls++
-        } else {
-            $failedUrls++
-            # Keep source intact. The standard file-association link builder can
-            # still create a launchable companion for the .url file itself.
-            $urlFallbacks.Add([string]$internetShortcut.Path)
-        }
-    }
-    foreach ($fallback in $urlFallbacks) {
-        $key = $fallback.ToLowerInvariant()
-        if ($files.Count -ge $maxTargets) { $truncated++; continue }
+        $key = $urlPath.ToLowerInvariant()
         if (-not $seenPaths.ContainsKey($key)) {
             $seenPaths[$key] = $true
-            $files.Add($fallback)
+            $files.Add($urlPath)
+            $nativeUrlShortcuts++
         }
     }
 
@@ -1822,12 +1800,12 @@ function Start-WebScanGameFolder {
         return @{
             ok = $false
             error = 'No shortcuts, launcher links, game executables, scripts or supported ROM files were found.'
-            convertedUrls = $convertedUrls; failedUrls = $failedUrls
+            convertedUrls = 0; nativeUrlShortcuts = $nativeUrlShortcuts; failedUrls = $failedUrls
             excludedHelpers = $excludedHelpers; alreadyLinked = $alreadyLinked
         }
     }
 
-    Write-Log "Game library scan: $($files.Count) entries, $includedShortcuts existing shortcuts, $convertedUrls launcher URLs, $includedExecutables EXE, $includedScripts scripts, $includedRoms ROMs, $alreadyLinked already linked, $excludedHelpers helper files skipped." 'INFO'
+    Write-Log "Game library scan: $($files.Count) entries, $includedShortcuts existing Shell Links, $nativeUrlShortcuts native Internet Shortcuts, $includedExecutables EXE, $includedScripts scripts, $includedRoms ROMs, $alreadyLinked already linked, $excludedHelpers helper files skipped." 'INFO'
     $result = Start-WebScanFiles -Session $Session -Files @($files.ToArray()) -IconSearchOnly $false
 
     # Start-WebScanFiles remembers the parent of its first item. Restore the
@@ -1876,7 +1854,8 @@ function Start-WebScanGameFolder {
         $result.includedExecutables = $includedExecutables
         $result.includedScripts = $includedScripts
         $result.includedRoms = $includedRoms
-        $result.convertedUrls = $convertedUrls
+        $result.convertedUrls = 0
+        $result.nativeUrlShortcuts = $nativeUrlShortcuts
         $result.failedUrls = $failedUrls
         $result.excludedHelpers = $excludedHelpers
         $result.excludedLauncherApps = $excludedLauncherApps
