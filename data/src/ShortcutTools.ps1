@@ -776,13 +776,15 @@ function Get-ShortcutsFromPaths {
 function Test-SupportedLauncherUri {
     param([Parameter(Mandatory)][string]$Url)
     if ([string]::IsNullOrWhiteSpace($Url) -or $Url -match '[\r\n\x00"]') { return $false }
-    $parsed = $null
-    if (-not [Uri]::TryCreate($Url,[UriKind]::Absolute,[ref]$parsed)) { return $false }
-    $scheme = ([string]$parsed.Scheme).ToLowerInvariant()
-    if ($scheme -in @('http','https','steam','uplay','battlenet','origin2','link2ea','eaapp',
+    if ($Url -notmatch '^(?<scheme>[A-Za-z][A-Za-z0-9+.-]*):') { return $false }
+    $scheme = ([string]$matches['scheme']).ToLowerInvariant()
+    $knownSchemes = @(
+        'http','https','steam','uplay','ubisoft','battlenet','origin2','link2ea','eaapp',
         'com.epicgames.launcher','ms-xbox','ms-xboxgamepass','ms-xbox-gamepass','xbox',
-        'roblox-player','minecraft','discord','spotify','goggalaxy')) { return $true }
-    # Also allow other protocols only when Windows has a registered URL handler.
+        'roblox-player','minecraft','discord','spotify','goggalaxy'
+    )
+    if ($scheme -in $knownSchemes) { return $true }
+    # Unknown protocols are permitted only when Windows has a registered URL handler.
     try {
         $protocolKey = "Registry::HKEY_CLASSES_ROOT\$scheme"
         if (-not (Test-Path -LiteralPath $protocolKey)) { return $false }
