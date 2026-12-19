@@ -630,11 +630,10 @@ function Convert-InternetShortcut {
         $stem = [string]$Shortcut.Name
         $lnkPath = Join-Path $dir ($stem + '.lnk')
         $suffix = 2
-        $wsh = Get-WshShell
         while (Test-Path -LiteralPath $lnkPath -PathType Leaf) {
-            $existing = $wsh.CreateShortcut($lnkPath)
+            $existing = Get-NativeShellLinkInfo -Path $lnkPath
             $sameUri = ([string]$existing.Arguments).IndexOf([string]$Shortcut.Url,[System.StringComparison]::OrdinalIgnoreCase) -ge 0
-            if ([string]$existing.TargetPath -ieq (Join-Path $env:WINDIR 'explorer.exe') -and $sameUri) {
+            if ([string]$existing.Target -ieq (Join-Path $env:WINDIR 'explorer.exe') -and $sameUri) {
                 if ($RemoveOriginal -and (Test-Path -LiteralPath $Shortcut.Path -PathType Leaf)) {
                     Remove-Item -LiteralPath $Shortcut.Path -Force -ErrorAction Stop
                 }
@@ -645,19 +644,17 @@ function Convert-InternetShortcut {
             $suffix++
         }
 
-        $lnk = $wsh.CreateShortcut($lnkPath)
-        $lnk.TargetPath = Join-Path $env:WINDIR 'explorer.exe'
-        $lnk.Arguments = '"' + [string]$Shortcut.Url + '"'
-        $lnk.WorkingDirectory = $env:WINDIR
-        if (-not [string]::IsNullOrWhiteSpace([string]$Shortcut.IconFile) -and
+        $iconPath = if (-not [string]::IsNullOrWhiteSpace([string]$Shortcut.IconFile) -and
             (Test-Path -LiteralPath ([string]$Shortcut.IconFile) -PathType Leaf)) {
-            $lnk.IconLocation = '"' + [string]$Shortcut.IconFile + '",' + [int]$Shortcut.IconIndex
+            [System.IO.Path]::GetFullPath([string]$Shortcut.IconFile)
+        } else {
+            Join-Path $env:WINDIR 'explorer.exe'
         }
-        $lnk.Save()
+        $null = New-NativeShellLink -ShortcutPath $lnkPath -Target (Join-Path $env:WINDIR 'explorer.exe') -Arguments ('"' + [string]$Shortcut.Url + '"') -WorkingDirectory $env:WINDIR -IconPath $iconPath -IconIndex ([int]$Shortcut.IconIndex)
 
         if (-not (Test-Path -LiteralPath $lnkPath -PathType Leaf)) { throw 'Windows did not create the converted .lnk.' }
-        $verify = $wsh.CreateShortcut($lnkPath)
-        if ([string]$verify.TargetPath -ine (Join-Path $env:WINDIR 'explorer.exe') -or
+        $verify = Get-NativeShellLinkInfo -Path $lnkPath
+        if ([string]$verify.Target -ine (Join-Path $env:WINDIR 'explorer.exe') -or
             ([string]$verify.Arguments).IndexOf([string]$Shortcut.Url,[System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
             throw 'The converted shortcut did not preserve the original launcher URI.'
         }
@@ -683,11 +680,10 @@ function Get-FolderHealth {
         $urlFiles = @($allFiles | Where-Object { $_.Extension -ieq '.url' })
         $lnk = $lnkFiles.Count
         $url = $urlFiles.Count
-        $wsh = Get-WshShell
         foreach ($file in $lnkFiles) {
             try {
-                $shortcut = $wsh.CreateShortcut($file.FullName)
-                $target = [string]$shortcut.TargetPath
+                $shortcut = Get-NativeShellLinkInfo -Path $file.FullName
+                $target = [string]$shortcut.Target
                 if (-not [string]::IsNullOrWhiteSpace($target) -and
                     ($target -match '^[A-Za-z]:\\|^\\\\') -and
                     -not (Test-Path -LiteralPath $target)) { $broken++ }
