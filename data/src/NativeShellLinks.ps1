@@ -224,7 +224,7 @@ function New-NativeShellLink {
         [Parameter(Mandatory)][string]$IconPath,
         [int]$IconIndex = 0,
         [string]$Description = '',
-        [short]$Hotkey = 0,
+        [System.Int16]$Hotkey = 0,
         [int]$WindowStyle = 1
     )
     return [GIS.NativeShellLinkApi]::Create(
