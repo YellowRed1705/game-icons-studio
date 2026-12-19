@@ -315,9 +315,14 @@ try {
         throw 'ICO validator rejected one of the structurally valid test icons.'
     }
 
+    $urlFileExists = Test-Path -LiteralPath $urlPath -PathType Leaf
+    $urlParsed = Get-InternetShortcutInfo -Path $urlPath
+    $urlSchemeAccepted = Test-SupportedLauncherUri -Url ([string]$urlParsed.Url)
+    $urlFilesSeen = @(Get-ChildItem -LiteralPath $testRoot -Recurse -File -Force -ErrorAction Stop | Where-Object { $_.Extension -in @('.url','.website') })
     $urlEntries = @(Get-InternetShortcuts -Folder $testRoot)
-    if ($urlEntries.Count -ne 1 -or $urlEntries[0].Url -ne 'steam://rungameid/123456') {
-        throw 'Internet Shortcut discovery did not return the expected Steam launcher URI.'
+    if (-not $urlFileExists -or -not $urlSchemeAccepted -or $urlEntries.Count -ne 1 -or [string]$urlEntries[0].Url -ne 'steam://rungameid/123456') {
+        $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
+        throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
     $script:GisVersion = '6.56'
     if ((Compare-GisVersions -Left '6.56' -Right '6.55') -le 0 -or
