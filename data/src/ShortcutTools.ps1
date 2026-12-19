@@ -597,10 +597,9 @@ function Set-ShortcutIcon {
 
 function Set-FileCustomIconShortcut {
     <#
-        Creates a standard Windows .lnk beside an executable, script, ROM or
-        other file whose Explorer icon cannot be individually customized.
-        ROMs use their registered Windows emulator association by default.
-        A detected emulator profile can override the launch target/arguments.
+        Creates a companion Shell Link beside an executable, script, ClickOnce
+        reference, ROM or other file. The source remains untouched. If the
+        destination is protected, the apply pipeline queues a single UAC batch.
     #>
     param(
         [Parameter(Mandatory)][string]$FilePath,
@@ -615,16 +614,19 @@ function Set-FileCustomIconShortcut {
 
     $fullFile = [System.IO.Path]::GetFullPath($FilePath)
     $fullIco = [System.IO.Path]::GetFullPath($IcoPath)
+    $fullShortcut = [System.IO.Path]::GetFullPath($ShortcutPath)
     $extension = [System.IO.Path]::GetExtension($fullFile).ToLowerInvariant()
     $directory = [System.IO.Path]::GetDirectoryName($fullFile)
-    $shell = Get-WshShell
-    $link = $shell.CreateShortcut($ShortcutPath)
+    $targetPath = ''
+    $arguments = ''
+    $workingDirectory = $directory
 
     if (-not [string]::IsNullOrWhiteSpace($LaunchTargetPath)) {
         if (-not (Test-Path -LiteralPath $LaunchTargetPath -PathType Leaf)) { throw "Configured emulator or launcher was not found: $LaunchTargetPath" }
-        $link.TargetPath = [System.IO.Path]::GetFullPath($LaunchTargetPath)
-        $link.Arguments = [string]$LaunchArguments
-        $link.WorkingDirectory = if (-not [string]::IsNullOrWhiteSpace($LaunchWorkingDirectory)) { $LaunchWorkingDirectory } else { [System.IO.Path]::GetDirectoryName($LaunchTargetPath) }
+        $targetPath = [System.IO.Path]::GetFullPath($LaunchTargetPath)
+        $arguments = [string]$LaunchArguments
+        if (-not [string]::IsNullOrWhiteSpace($LaunchWorkingDirectory)) { $workingDirectory = [string]$LaunchWorkingDirectory }
+        else { $workingDirectory = [System.IO.Path]::GetDirectoryName($targetPath) }
     } elseif ($extension -in @('.ps1','.psm1','.psd1')) {
         $psExe = $null
         try { $psExe = (Get-Command pwsh.exe -ErrorAction Stop).Source } catch { }
@@ -632,38 +634,73 @@ function Set-FileCustomIconShortcut {
             try { $psExe = (Get-Command powershell.exe -ErrorAction Stop).Source } catch { }
         }
         if ([string]::IsNullOrWhiteSpace($psExe)) { throw 'PowerShell executable was not found.' }
-        $link.TargetPath = $psExe
-        $link.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $fullFile + '"'
-        $link.WorkingDirectory = $directory
+        $targetPath = $psExe
+        $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $fullFile + '"'
     } elseif ($extension -in @('.bat','.cmd')) {
-        $cmdExe = [string]$env:ComSpec
-        if ([string]::IsNullOrWhiteSpace($cmdExe)) { $cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe' }
-        $link.TargetPath = $cmdExe
-        $link.Arguments = '/d /c ""' + $fullFile + '""'
-        $link.WorkingDirectory = $directory
+        $targetPath = [string]$env:ComSpec
+        if ([string]::IsNullOrWhiteSpace($targetPath)) { $targetPath = Join-Path $env:SystemRoot 'System32\cmd.exe' }
+        $arguments = '/d /c ""' + $fullFile + '""'
     } else {
-        # ShellExecute opens ROMs and other registered document/file types
-        # with their Windows default application (e.g. an installed emulator).
-        $link.TargetPath = $fullFile
-        $link.Arguments = ''
-        $link.WorkingDirectory = $directory
+        # EXE, .appref-ms ClickOnce entries and ROM/file associations are
+        # delegated to the registered Windows Shell handler.
+        $targetPath = $fullFile
     }
 
-    $link.IconLocation = "$fullIco,0"
-    $link.Save()
-
-    if (-not (Test-Path -LiteralPath $ShortcutPath -PathType Leaf)) { throw "Windows did not create the shortcut: $ShortcutPath" }
-    $verify = $shell.CreateShortcut($ShortcutPath)
-    if (([string]$verify.IconLocation -split ',')[0].Trim('"') -ine $fullIco) {
-        throw "Windows did not persist the custom icon on: $ShortcutPath"
-    }
-    if (-not [string]::IsNullOrWhiteSpace($LaunchTargetPath)) {
-        if ([string]$verify.TargetPath -ine [System.IO.Path]::GetFullPath($LaunchTargetPath) -or
-            [string]$verify.Arguments -ne [string]$LaunchArguments) {
-            throw "The emulator launch command was not saved correctly: $ShortcutPath"
+    $shell = $null
+    $link = $null
+    $verify = $null
+    try {
+        if (Test-Path -LiteralPath $fullShortcut -PathType Leaf) {
+            throw "Refusing to overwrite an unrelated existing shortcut: $fullShortcut"
         }
-    } elseif ($extension -notin @('.ps1','.psm1','.psd1','.bat','.cmd')) {
-        if ([string]$verify.TargetPath -ine $fullFile) { throw "The file association target was not saved correctly: $ShortcutPath" }
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($fullShortcut)
+        $link.TargetPath = $targetPath
+        $link.Arguments = $arguments
+        $link.WorkingDirectory = $workingDirectory
+        $link.IconLocation = '"' + $fullIco + '",0'
+        $link.Save()
+        if ($null -ne $link -and [System.Runtime.InteropServices.Marshal]::IsComObject($link)) {
+            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($link)
+        }
+        $link = $null
+        if ($null -ne $shell -and [System.Runtime.InteropServices.Marshal]::IsComObject($shell)) {
+            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
+        }
+        $shell = $null
+
+        if (-not (Test-Path -LiteralPath $fullShortcut -PathType Leaf)) { throw "Windows did not create the shortcut: $fullShortcut" }
+        $verifyShell = New-Object -ComObject WScript.Shell
+        try {
+            $verify = $verifyShell.CreateShortcut($fullShortcut)
+            if ([string]$verify.TargetPath -ine $targetPath -or
+                [string]$verify.Arguments -ne $arguments -or
+                [string]$verify.WorkingDirectory -ine $workingDirectory) {
+                throw "The generated shortcut did not preserve its launch settings: $fullShortcut"
+            }
+            $persistedIcon = Get-ShortcutIconPathFromLocation -IconLocation ([string]$verify.IconLocation)
+            if ($persistedIcon -ine $fullIco) { throw "The generated shortcut did not persist its icon location: $fullShortcut" }
+        } finally {
+            if ($null -ne $verify -and [System.Runtime.InteropServices.Marshal]::IsComObject($verify)) {
+                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($verify)
+            }
+            if ($null -ne $verifyShell -and [System.Runtime.InteropServices.Marshal]::IsComObject($verifyShell)) {
+                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($verifyShell)
+            }
+        }
+        return $true
+    } catch {
+        throw
+    } finally {
+        foreach ($comObject in @($link,$shell)) {
+            if ($null -ne $comObject) {
+                try {
+                    if ([System.Runtime.InteropServices.Marshal]::IsComObject($comObject)) {
+                        [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
+                    }
+                } catch { }
+            }
+        }
     }
 }
 
