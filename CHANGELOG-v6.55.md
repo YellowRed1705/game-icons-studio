@@ -11,6 +11,7 @@
 - Undo / Restore uses the same one-time elevated batch when protected shortcuts need their previous icon locations restored.
 - If UAC is cancelled or any protected restore fails, the restore point remains available for another attempt.
 - Keeps older v6.54 Restore Point manifests compatible when recording restore results.
+- Regression tests confirm that an existing launcher shortcut can be undone and that restore-result metadata is written.
 - Does not change file ownership, ACLs, installed game files or launcher configuration.
 
 ## Launcher compatibility
