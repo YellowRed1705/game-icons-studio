@@ -203,9 +203,14 @@ function Invoke-ElevatedShortcutFileOperations {
     )
     if ($payload.Count -eq 0) { return @() }
 
-    $workerPath = Join-Path $PSScriptRoot 'ShortcutElevatedWorker.ps1'
-    if (-not (Test-Path -LiteralPath $workerPath -PathType Leaf)) {
-        throw "The Unicode-safe elevated worker is missing: $workerPath"
+    $workerSourcePath = Join-Path $PSScriptRoot 'ShortcutElevatedWorker.ps1'
+    if (-not (Test-Path -LiteralPath $workerSourcePath -PathType Leaf)) {
+        throw "The Unicode-safe elevated worker is missing: $workerSourcePath"
+    }
+    foreach ($moduleName in @('NativeShellLinks.ps1','ShortcutTools.ps1','ShortcutFormats.ps1')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $moduleName) -PathType Leaf)) {
+            throw "The elevated worker dependency is missing: $moduleName"
+        }
     }
 
     $tempFolder = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Elevated-' + [guid]::NewGuid().ToString('N'))
@@ -223,6 +228,13 @@ function Invoke-ElevatedShortcutFileOperations {
         [void]$acl.AddAccessRule($rule)
         Set-Acl -LiteralPath $tempFolder -AclObject $acl -ErrorAction Stop
 
+        # Run from the short-lived exchange folder so a different local
+        # administrator account never has to read modules inside the user's
+        # OneDrive/profile directory.
+        foreach ($moduleName in @('ShortcutElevatedWorker.ps1','NativeShellLinks.ps1','ShortcutTools.ps1','ShortcutFormats.ps1')) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $moduleName) -Destination (Join-Path $tempFolder $moduleName) -Force -ErrorAction Stop
+        }
+        $workerPath = Join-Path $tempFolder 'ShortcutElevatedWorker.ps1'
         $payloadPath = Join-Path $tempFolder 'operations.json'
         $resultPath = Join-Path $tempFolder 'results.json'
         $json = ConvertTo-Json -InputObject @($payload) -Depth 7 -Compress
