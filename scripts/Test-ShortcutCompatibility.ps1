@@ -73,8 +73,15 @@ $selfUpdateInstallerText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..
 foreach ($token in @('function Get-InternetShortcutInfo','function Set-InternetShortcutIconFile','function Get-ShortcutLauncherType','function Get-GisFailureDiagnostic','function Save-GisFailureDiagnostics','function Invoke-ElevatedShortcutFileOperations','IconFile','IconIndex=0','-Verb RunAs')) {
     if (-not $shortcutFormatsText.Contains($token)) { throw "Native Internet Shortcut/diagnostic support is missing: $token" }
 }
-foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate')) {
+foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate','function Resolve-GisInstallationRoot','function Merge-GisLegacyUserData','-LegacyDataRoot')) {
     if (-not $selfUpdateText.Contains($token)) { throw "GitHub self-update verification is missing: $token" }
+}
+foreach ($token in @('LegacyDataRoot','Merge-GisLegacyUserData',"'data\Logs'",'data\UpdateBackups')) {
+    if (-not $selfUpdateInstallerText.Contains($token)) { throw "Legacy data migration/install-root support is missing: $token" }
+}
+if ($shortcutFormatsText -match 'return\s*,\s*\$results' -or
+    $shortcutToolsText -match 'return\s*,\s*@\(\$mapped\.ToArray\(\)\)') {
+    throw 'Elevated shortcut results must be returned as flat per-file objects, not nested arrays.'
 }
 foreach ($token in @('UpdateBackups','rollback',"Start-Process -FilePath $commandProcessor")) {
     if (-not $selfUpdateInstallerText.Contains($token)) { throw "Transactional self-update installer is missing: $token" }
@@ -327,6 +334,109 @@ try {
     [System.IO.File]::WriteAllBytes($icoPath2,$icoBytes)
     if (-not (Test-ValidIcoFile -Path $icoPath) -or -not (Test-ValidIcoFile -Path $icoPath2)) {
         throw 'ICO validator rejected one of the structurally valid test icons.'
+    }
+
+    # Result JSON must remain a flat list after conversion. This catches the
+    # unary-comma return bug that hid every elevated GOG .lnk result.
+    $resultFixture = @(
+        [PSCustomObject]@{ Path='C:\Games\Control Ultimate Edition.lnk'; Action='UpdateLink'; Success=$true; Error='' },
+        [PSCustomObject]@{ Path='C:\Games\Thronebreaker The Witcher Tales.lnk'; Action='UpdateLink'; Success=$false; Error='ACCESS_DENIED: test failure' }
+    )
+    $resultFixtureJson = ConvertTo-Json -InputObject $resultFixture -Depth 4 -Compress
+    $flatResults = @(ConvertFrom-GisElevatedShortcutResultJson -Json $resultFixtureJson)
+    if ($flatResults.Count -ne 2 -or
+        [string]$flatResults[0].Path -ne 'C:\Games\Control Ultimate Edition.lnk' -or
+        -not [bool]$flatResults[0].Success -or
+        [string]$flatResults[1].Error -ne 'ACCESS_DENIED: test failure') {
+        throw "Elevated JSON results were nested or lost during parsing: $(ConvertTo-Json -InputObject $flatResults -Depth 4 -Compress)"
+    }
+
+    # Exercise the exact Undo/elevated-result mapping layer without invoking
+    # UAC. The production wrapper must return one mapped object, not an array
+    # hidden inside a second array.
+    $mappingShortcut = Join-Path $testRoot 'Mapped GOG Shortcut.lnk'
+    $null = New-NativeShellLink -ShortcutPath $mappingShortcut -Target $emulatorPath -Arguments '--gog-test' -WorkingDirectory $testRoot -IconPath $icoPath
+    $script:GisMockElevatedResults = @(
+        [PSCustomObject]@{ Path=$mappingShortcut; Action='UpdateLink'; Success=$true; Error='' }
+    )
+    $originalElevatedInvoker = (Get-Item Function:\Invoke-ElevatedShortcutFileOperations).ScriptBlock
+    try {
+        Set-Item -Path Function:\Invoke-ElevatedShortcutFileOperations -Value {
+            param([object[]]$Operations)
+            return $script:GisMockElevatedResults
+        }
+        $mappedResults = @(Invoke-ElevatedShortcutIconUpdates -Updates @(
+            [PSCustomObject]@{ ShortcutPath=$mappingShortcut; IcoPath=$icoPath2 }
+        ))
+        if ($mappedResults.Count -ne 1 -or
+            [string]$mappedResults[0].ShortcutPath -ine $mappingShortcut -or
+            -not [bool]$mappedResults[0].Success) {
+            throw "Elevated icon update mapping returned an unexpected shape: $(ConvertTo-Json -InputObject $mappedResults -Depth 4 -Compress)"
+        }
+    } finally {
+        Set-Item -Path Function:\Invoke-ElevatedShortcutFileOperations -Value $originalElevatedInvoker
+        Remove-Variable -Name GisMockElevatedResults -Scope Script -ErrorAction SilentlyContinue
+    }
+
+    # Root-layout regression: v6.57 wrote a second app/data folder. The next
+    # updater must target the outer install and merge user data without
+    # overwriting existing icons, backups or newer settings.
+    $layoutBase = Join-Path $testRoot 'self-update-layout'
+    $outerInstall = Join-Path $layoutBase 'Game-Icons-Studio'
+    $outerData = Join-Path $outerInstall 'data'
+    $nestedInstall = $outerData
+    $legacyData = Join-Path $nestedInstall 'data'
+    New-Item -ItemType Directory -Path (Join-Path $outerData 'src') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $legacyData 'src') -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $outerInstall 'Game Icons Studio.bat'),'outer launcher')
+    [System.IO.File]::WriteAllText((Join-Path $nestedInstall 'Game Icons Studio.bat'),'nested launcher')
+    [System.IO.File]::WriteAllText((Join-Path $outerData 'src\Main.ps1'),'outer runtime')
+    [System.IO.File]::WriteAllText((Join-Path $legacyData 'src\Main.ps1'),'nested runtime')
+    $resolvedInstall = Resolve-GisInstallationRoot -DataRoot $legacyData
+    if ([string]$resolvedInstall -ine [System.IO.Path]::GetFullPath($outerInstall)) {
+        throw "The updater did not select the outer application root: $resolvedInstall"
+    }
+    $normalInstall = Resolve-GisInstallationRoot -DataRoot $outerData
+    if ([string]$normalInstall -ine [System.IO.Path]::GetFullPath($outerInstall)) {
+        throw "The updater changed the root of a normal installation: $normalInstall"
+    }
+
+    $outerIcons = Join-Path $outerData 'Icons'
+    $legacyIcons = Join-Path $legacyData 'Icons'
+    $outerCache = Join-Path $outerData 'Cache'
+    $legacyCache = Join-Path $legacyData 'Cache'
+    $outerBackups = Join-Path $outerData 'Backups'
+    $legacyBackups = Join-Path $legacyData 'Backups'
+    foreach ($directory in @($outerIcons,$legacyIcons,$outerCache,$legacyCache,$outerBackups,$legacyBackups)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllBytes((Join-Path $outerIcons 'existing.ico'),$icoBytes)
+    [System.IO.File]::WriteAllBytes((Join-Path $legacyIcons 'legacy.ico'),$icoBytes)
+    [System.IO.File]::WriteAllText((Join-Path $outerCache 'existing-cover.txt'),'keep existing cache')
+    [System.IO.File]::WriteAllText((Join-Path $legacyCache 'legacy-cover.txt'),'copy legacy cache')
+    New-Item -ItemType Directory -Path (Join-Path $legacyBackups 'restore-point-legacy') -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $legacyBackups 'restore-point-legacy\manifest.json'),'legacy backup')
+    $outerSettings = Join-Path $outerData 'settings.json'
+    $legacySettings = Join-Path $legacyData 'settings.json'
+    [System.IO.File]::WriteAllText($outerSettings,'{"Theme":"Old"}')
+    [System.IO.File]::WriteAllText($legacySettings,'{"Theme":"Latest nested"}')
+    [System.IO.File]::SetLastWriteTimeUtc($outerSettings,[datetime]::new(2025,1,1,0,0,0,[DateTimeKind]::Utc))
+    [System.IO.File]::SetLastWriteTimeUtc($legacySettings,[datetime]::new(2026,1,1,0,0,0,[DateTimeKind]::Utc))
+    $merge = Merge-GisLegacyUserData -LegacyDataRoot $legacyData -DestinationDataRoot $outerData
+    if ($merge.Skipped -or $merge.CopiedFiles -lt 3 -or $merge.UpdatedSettings -ne 1 -or
+        -not (Test-Path -LiteralPath (Join-Path $outerIcons 'legacy.ico')) -or
+        -not (Test-Path -LiteralPath (Join-Path $outerIcons 'existing.ico')) -or
+        -not (Test-Path -LiteralPath (Join-Path $outerCache 'legacy-cover.txt')) -or
+        -not (Test-Path -LiteralPath (Join-Path $outerBackups 'restore-point-legacy\manifest.json')) -or
+        (Get-Content -LiteralPath $outerSettings -Raw) -ne '{"Theme":"Latest nested"}') {
+        throw "Nested data migration did not preserve/merge user files correctly: $(ConvertTo-Json -InputObject $merge -Depth 4 -Compress)"
+    }
+    $migrationBackup = @(Get-ChildItem -LiteralPath (Join-Path $outerData 'UpdateBackups') -Filter 'settings.json' -Recurse -File -ErrorAction SilentlyContinue)
+    if ($migrationBackup.Count -ne 1 -or (Get-Content -LiteralPath $migrationBackup[0].FullName -Raw) -ne '{"Theme":"Old"}') {
+        throw 'The previous canonical settings.json was not backed up before migration.'
+    }
+    if (-not (Test-Path -LiteralPath $legacySettings -PathType Leaf)) {
+        throw 'The migration deleted the source settings instead of preserving the legacy data.'
     }
 
     # Regression for Windows Script Host ANSI path corruption: both the
