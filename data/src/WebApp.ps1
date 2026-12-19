@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.59) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.60) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  home with 3 big actions -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.59</title>
+<title>Game Icons Studio v6.60</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -210,51 +210,117 @@ function Get-WebAppHtml {
     display:flex; align-items:center; justify-content:center; margin-top:1px; }
   .btn-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
 
-  /* HOME: compact dashboard; all eight primary actions fit without page scrolling on desktop. */
-  #step-home { padding:15px 22px; gap:9px; max-height:none; overflow:visible; }
+  /* HOME: two primary workflows, with secondary actions kept in a single expandable panel. */
+  #step-home { padding:24px clamp(18px,4vw,36px); gap:17px; max-height:none; overflow:visible; }
   .home-hero { text-align:center; }
-  .home-hero h2 { font-size:1.45rem; line-height:1.15; margin:0 0 3px; }
-  .home-hero p { color:var(--muted); margin:0; font-size:.82rem; line-height:1.25; }
+  .home-hero h2 { font-size:1.7rem; line-height:1.15; margin:0 0 5px; letter-spacing:-.025em; }
+  .home-hero p { color:var(--muted); margin:0; font-size:.88rem; line-height:1.4; }
   .home-grid {
-    display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:10px; width:100%; margin-top:0; align-items:stretch;
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px; width:min(100%,860px); margin:8px auto 2px; align-items:stretch;
   }
   .home-btn {
-    width:auto; min-width:0; min-height:0; height:clamp(124px,17vh,146px);
-    background:var(--panel2); border:1px solid var(--line); border-radius:13px;
-    padding:10px 12px; cursor:pointer; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; gap:5px; text-align:center;
-    transition:transform .12s,border-color .12s; color:var(--text); overflow:hidden;
+    width:auto; min-width:0; min-height:0; height:clamp(188px,24vh,226px);
+    background:linear-gradient(150deg,var(--panel2),rgba(255,255,255,.035));
+    border:1px solid var(--line); border-radius:18px;
+    padding:20px 22px; cursor:pointer; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:11px; text-align:center;
+    transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+    color:var(--text); overflow:hidden;
   }
-  .home-btn:hover { transform:translateY(-2px); border-color:var(--accent); }
-  .home-btn.focus { border-color:var(--accent2); transform:translateY(-2px); }
-  .home-btn .ic { width:36px; height:36px; flex:0 0 36px; }
-  .home-btn .t { font-size:.9rem; line-height:1.15; font-weight:700; }
+  .home-btn-primary {
+    background:linear-gradient(145deg,rgba(56,189,248,.16),var(--panel2) 78%);
+    border-color:rgba(125,211,252,.36);
+    box-shadow:0 10px 32px rgba(0,0,0,.12);
+  }
+  .home-btn:hover { transform:translateY(-3px); border-color:var(--accent2); box-shadow:0 14px 34px rgba(0,0,0,.18); }
+  .home-btn.focus { outline:2px solid var(--accent2); outline-offset:3px; border-color:var(--accent2); }
+  .home-btn .ic { width:50px; height:50px; flex:0 0 50px; }
+  .home-btn .t { font-size:1.12rem; line-height:1.2; font-weight:700; }
   .home-btn .d {
-    max-width:100%; font-size:.72rem; color:var(--muted); line-height:1.22;
-    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
-    line-clamp:3; overflow:hidden;
+    max-width:360px; font-size:.82rem; color:var(--muted); line-height:1.4;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4;
+    line-clamp:4; overflow:hidden;
   }
-  .home-tools { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:1px; }
-  .home-tools .tool-btn { font-size:.76rem; padding:6px 11px; }
-  #step-home > .kbd-hint { font-size:.68rem; line-height:1.1; }
+
+  .more-tools-menu { width:min(100%,860px); margin:0 auto; }
+  .more-tools-toggle {
+    list-style:none; cursor:pointer; width:100%; display:flex; align-items:center;
+    gap:13px; padding:13px 16px; border:1px solid var(--line);
+    border-radius:14px; background:var(--panel2); color:var(--text);
+    text-align:left; transition:border-color .16s ease,background .16s ease;
+    user-select:none;
+  }
+  .more-tools-toggle::-webkit-details-marker { display:none; }
+  .more-tools-toggle:hover, .more-tools-toggle:focus-visible { border-color:var(--accent); outline:none; }
+  .more-tools-toggle:focus-visible { box-shadow:0 0 0 3px rgba(56,189,248,.18); }
+  .more-tools-toggle-icon {
+    width:38px; height:38px; flex:0 0 38px; display:flex; align-items:center; justify-content:center;
+    border-radius:11px; background:rgba(56,189,248,.12); color:var(--accent2);
+  }
+  .more-tools-toggle-icon svg { width:21px; height:21px; }
+  .more-tools-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .more-tools-copy strong { font-size:.92rem; line-height:1.2; }
+  .more-tools-copy small { font-size:.76rem; color:var(--muted); line-height:1.3; }
+  .more-tools-count {
+    min-width:26px; height:26px; padding:0 7px; border-radius:99px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--panel); border:1px solid var(--line); color:var(--muted);
+    font-size:.72rem; font-weight:700;
+  }
+  .more-tools-chevron { color:var(--muted); font-size:1.3rem; line-height:1; transition:transform .18s ease; }
+  .more-tools-menu[open] .more-tools-chevron { transform:rotate(180deg); }
+  .more-tools-panel {
+    margin-top:10px; padding:15px; border:1px solid var(--line);
+    border-radius:16px; background:var(--panel);
+    animation:cardIn .14s ease;
+  }
+  .more-tools-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .more-tool-btn {
+    height:auto; min-height:112px; padding:13px 14px; align-items:flex-start;
+    justify-content:flex-start; gap:7px; border-radius:12px; text-align:left;
+    background:var(--panel2);
+  }
+  .more-tool-btn .ic { width:26px; height:26px; flex:0 0 26px; }
+  .more-tool-btn .t { font-size:.86rem; line-height:1.2; }
+  .more-tool-btn .d {
+    font-size:.72rem; line-height:1.3; -webkit-line-clamp:2; line-clamp:2;
+    text-align:left;
+  }
+  .more-tools-utilities { border-top:1px solid var(--line); margin-top:15px; padding-top:13px; }
+  .more-tools-utilities-title {
+    margin:0 0 9px; color:var(--muted); font-size:.7rem; font-weight:700;
+    letter-spacing:.07em; text-transform:uppercase; text-align:left;
+  }
+  .home-tools { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-start; }
+  .home-tools .tool-btn { font-size:.76rem; padding:7px 11px; }
+  #step-home > .kbd-hint { font-size:.68rem; line-height:1.1; margin-top:-3px; }
+
   @media (max-width:780px) {
-    #step-home { padding:14px; gap:10px; }
-    .home-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-    .home-btn { height:auto; min-height:128px; padding:12px 10px; }
-    .home-btn .ic { width:34px; height:34px; flex-basis:34px; }
-    .home-btn .d { -webkit-line-clamp:3; line-clamp:3; }
-    .home-tools { gap:6px; }
-    .home-tools .tool-btn { font-size:.72rem; padding:6px 8px; }
+    #step-home { padding:18px 14px; gap:13px; }
+    .home-grid { grid-template-columns:1fr; gap:11px; width:100%; margin-top:3px; }
+    .home-btn { height:auto; min-height:158px; padding:18px 16px; gap:9px; }
+    .home-btn .ic { width:42px; height:42px; flex-basis:42px; }
+    .home-btn .d { max-width:440px; -webkit-line-clamp:3; line-clamp:3; }
+    .more-tools-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .home-tools { gap:7px; justify-content:center; }
+    .home-tools .tool-btn { font-size:.72rem; padding:7px 9px; }
+    .more-tools-panel { padding:11px; }
+  }
+  @media (max-width:520px) {
+    .more-tools-grid { grid-template-columns:1fr; }
+    .more-tool-btn { min-height:88px; }
+    .more-tools-copy small { max-width:230px; }
   }
   @media (max-height:620px) and (min-width:781px) {
-    #step-home { padding:9px 16px; gap:6px; }
-    .home-grid { gap:7px; }
-    .home-btn { height:112px; padding:7px 9px; gap:3px; }
-    .home-btn .ic { width:28px; height:28px; flex-basis:28px; }
-    .home-btn .t { font-size:.82rem; }
-    .home-btn .d { font-size:.66rem; -webkit-line-clamp:2; line-clamp:2; }
-    .home-tools .tool-btn { padding:4px 9px; }
+    #step-home { padding:12px 18px; gap:9px; }
+    .home-grid { gap:10px; }
+    .home-btn { height:154px; padding:13px 16px; gap:7px; }
+    .home-btn .ic { width:38px; height:38px; flex-basis:38px; }
+    .home-btn .t { font-size:1rem; }
+    .home-btn .d { font-size:.74rem; -webkit-line-clamp:3; line-clamp:3; }
+    .more-tools-toggle { padding:9px 13px; }
+    .more-tools-toggle-icon { width:32px; height:32px; flex-basis:32px; }
   }
 
   .match-row { display:flex; gap:28px; align-items:center; justify-content:center; flex-wrap:wrap; }
@@ -675,58 +741,83 @@ function Get-WebAppHtml {
   <div class="card center-col" id="step-home">
     <div class="home-hero">
       <h2>Game Icons Studio</h2>
-      <p>Download covers. Replace icons. Modernize your Games folder.</p>
+      <p>Find game covers and app icons. Modernize your shortcuts.</p>
     </div>
-    <div class="home-grid">
+
+    <div class="home-grid" id="homePrimaryGrid">
       <button class="home-btn home-btn-primary" data-home="0" onclick="startGameFilesFolder()">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M8 13h8M12 9v8"/></svg>
         <div class="t">Game Library Folder</div>
         <div class="d">Recommended. Scan .lnk, .url, Steam/Epic/Ubisoft launchers, EXE files and emulator ROMs. Create working Windows shortcuts and match game art.</div>
       </button>
-      <button class="home-btn" data-home="1" onclick="startFolderMode('all')">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="M9 14l3 3 3-3"/></svg>
-        <div class="t">All Sub-Folders</div>
-        <div class="d">Set custom icons for all sub-folders in a parent directory.</div>
-      </button>
-      <button class="home-btn" data-home="2" onclick="startFolderMode('single')">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <div class="t">Specific Folder</div>
-        <div class="d">Customize the icon for one specifically chosen folder.</div>
-      </button>
-      <button class="home-btn" data-home="3" onclick="startChangeIcons()">
+      <button class="home-btn home-btn-primary" data-home="3" onclick="startChangeIcons()">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
         <div class="t">Specific Shortcuts</div>
         <div class="d">Pick just the shortcuts you want to redo and choose new covers.</div>
       </button>
-      <button class="home-btn" data-home="4" onclick="repairIconCache()">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.1-2.1Z"/></svg>
-        <div class="t">Repair Broken Icons</div>
-        <div class="d">Scan a game folder, repair missing .ico references from saved artwork, and refresh the Windows icon cache.</div>
-      </button>
-      <button class="home-btn" data-home="5" onclick="startFullScan(true)">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h8v8H8z"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
-        <div class="t">Program &amp; App Icons</div>
-        <div class="d">Search Google or Yandex Images for app icons and apply them to shortcuts.</div>
-      </button>
-      <button class="home-btn" data-home="6" onclick="startChangeIcons(true)">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M4 4h16v16H4z"/><path d="M8 8h3v3H8zM13 8h3M13 11h3M8 14h8M8 17h5"/></svg>
-        <div class="t">Any Files &amp; Scripts</div>
-        <div class="d">Choose .exe, .bat, .cmd, .ps1 and other files. Custom icon shortcuts are created beside regular files.</div>
-      </button>
-      <button class="home-btn" data-home="7" onclick="startFullScan()">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M8 14h2M12 14h4"/></svg>
-        <div class="t">Shortcuts Only</div>
-        <div class="d">Legacy mode. Scan only existing Windows .lnk shortcuts in a folder.</div>
-      </button>
     </div>
-    <div class="home-tools">
-      <button class="ghost tool-btn" onclick="quickReapply()" title="Re-apply your last saved choices">&#8635; Quick re-apply</button>
-      <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
-      <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
-      <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
-      <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.59</span></button>
-    </div>
-    <div class="kbd-hint"><b>&larr; &rarr;</b> move &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
+
+    <details id="moreToolsMenu" class="more-tools-menu">
+      <summary class="more-tools-toggle">
+        <span class="more-tools-toggle-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><path d="m9.5 12 1.7 1.7 3.4-3.4"/></svg>
+        </span>
+        <span class="more-tools-copy">
+          <strong id="moreToolsLabel">More tools</strong>
+          <small id="moreToolsDescription">Additional workflows, history and recovery</small>
+        </span>
+        <span class="more-tools-count" aria-hidden="true">6</span>
+        <span class="more-tools-chevron" aria-hidden="true">⌄</span>
+      </summary>
+
+      <div class="more-tools-panel">
+        <div class="more-tools-grid">
+          <button class="home-btn more-tool-btn" data-home="1" onclick="startFolderMode('all')">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="M9 14l3 3 3-3"/></svg>
+            <div class="t">All Sub-Folders</div>
+            <div class="d">Set custom icons for all sub-folders in a parent directory.</div>
+          </button>
+          <button class="home-btn more-tool-btn" data-home="2" onclick="startFolderMode('single')">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <div class="t">Specific Folder</div>
+            <div class="d">Customize the icon for one specifically chosen folder.</div>
+          </button>
+          <button class="home-btn more-tool-btn" data-home="4" onclick="repairIconCache()">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.1-2.1Z"/></svg>
+            <div class="t">Repair Broken Icons</div>
+            <div class="d">Scan a game folder, repair missing .ico references from saved artwork, and refresh the Windows icon cache.</div>
+          </button>
+          <button class="home-btn more-tool-btn" data-home="5" onclick="startFullScan(true)">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h8v8H8z"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+            <div class="t">Program &amp; App Icons</div>
+            <div class="d">Search Google or Yandex Images for app icons and apply them to shortcuts.</div>
+          </button>
+          <button class="home-btn more-tool-btn" data-home="6" onclick="startChangeIcons(true)">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><path d="M4 4h16v16H4z"/><path d="M8 8h3v3H8zM13 8h3M13 11h3M8 14h8M8 17h5"/></svg>
+            <div class="t">Any Files &amp; Scripts</div>
+            <div class="d">Choose .exe, .bat, .cmd, .ps1 and other files. Custom icon shortcuts are created beside regular files.</div>
+          </button>
+          <button class="home-btn more-tool-btn" data-home="7" onclick="startFullScan()">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.6"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M8 14h2M12 14h4"/></svg>
+            <div class="t">Shortcuts Only</div>
+            <div class="d">Legacy mode. Scan only existing Windows .lnk shortcuts in a folder.</div>
+          </button>
+        </div>
+
+        <div class="more-tools-utilities">
+          <div class="more-tools-utilities-title" id="homeUtilitiesTitle">History &amp; maintenance</div>
+          <div class="home-tools">
+            <button class="ghost tool-btn" onclick="quickReapply()" title="Re-apply your last saved choices">&#8635; Quick re-apply</button>
+            <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
+            <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
+            <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
+            <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.60</span></button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <div class="kbd-hint"><b>&larr; &rarr;</b> switch main actions &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
   </div>
 
   <!-- HISTORY -->
@@ -1133,6 +1224,9 @@ var i18n = {
   ar: {
     langBtn: "🌐 English",
     homeSubtitle: "اعثر على أغلفة الألعاب وأيقونات التطبيقات وطوّر اختصاراتك.",
+    moreToolsLabel: "المزيد من الأدوات",
+    moreToolsDescription: "خيارات إضافية وسجل العمليات والاستعادة",
+    homeUtilitiesTitle: "السجل والصيانة",
     btnShortcuts: "مجلد مكتبة الألعاب",
     descShortcuts: "موصى به. افحص ملفات .lnk و.url وروابط Steam وEpic وUbisoft وملفات EXE وROM، وأنشئ اختصارات Windows قابلة للتشغيل.",
     btnShortcutsOnly: "الاختصارات فقط",
@@ -1236,6 +1330,9 @@ var i18n = {
   en: {
     langBtn: "🌐 عربي",
     homeSubtitle: "Find game covers and app icons. Modernize your shortcuts.",
+    moreToolsLabel: "More tools",
+    moreToolsDescription: "Additional workflows, history and recovery",
+    homeUtilitiesTitle: "History & maintenance",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Recommended. Scan .lnk, .url, Steam/Epic/Ubisoft links, EXE files and emulator ROMs. Build working Windows shortcuts and match game art.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -1339,6 +1436,9 @@ var i18n = {
   tr: {
     langBtn: "Dil",
     homeSubtitle: "Game cover ve app icon'larını bul. Shortcut'larını modernleştir.",
+    moreToolsLabel: "Diğer araçlar",
+    moreToolsDescription: "Ek işlemler, geçmiş ve geri yükleme",
+    homeUtilitiesTitle: "Geçmiş ve bakım",
     btnShortcuts: "Game Library Folder",
     descShortcuts: "Önerilen. Klasördeki .lnk ve .url dosyalarını, Steam/Epic/Ubisoft linklerini, EXE dosyalarını ve emulator ROM'larını tara. Çalışan Windows Shortcut'ları oluştur ve uygun Game Artwork eşleştir.",
     btnShortcutsOnly: "Shortcuts Only",
@@ -1920,31 +2020,30 @@ function applyLang() {
   var homeHeroP = document.querySelector('.home-hero p');
   if(homeHeroP) homeHeroP.textContent = t.homeSubtitle;
 
-  var homeBtns = document.querySelectorAll('.home-btn');
-  if(homeBtns.length >= 5) {
-    homeBtns[0].querySelector('.t').textContent = t.btnShortcuts;
-    homeBtns[0].querySelector('.d').textContent = t.descShortcuts;
-    homeBtns[1].querySelector('.t').textContent = t.btnAllFolders;
-    homeBtns[1].querySelector('.d').textContent = t.descAllFolders;
-    homeBtns[2].querySelector('.t').textContent = t.btnSingleFolder;
-    homeBtns[2].querySelector('.d').textContent = t.descSingleFolder;
-    homeBtns[3].querySelector('.t').textContent = t.btnSpecific;
-    homeBtns[3].querySelector('.d').textContent = t.descSpecific;
-    homeBtns[4].querySelector('.t').textContent = t.btnRepair;
-    homeBtns[4].querySelector('.d').textContent = t.descRepair;
-    if (homeBtns.length >= 6) {
-      homeBtns[5].querySelector('.t').textContent = t.btnProgramIcons;
-      homeBtns[5].querySelector('.d').textContent = t.descProgramIcons;
-    }
-    if (homeBtns.length >= 7) {
-      homeBtns[6].querySelector('.t').textContent = t.btnAnyFiles || i18n.en.btnAnyFiles;
-      homeBtns[6].querySelector('.d').textContent = t.descAnyFiles || i18n.en.descAnyFiles;
-    }
-    if (homeBtns.length >= 8) {
-      homeBtns[7].querySelector('.t').textContent = t.btnShortcutsOnly || i18n.en.btnShortcutsOnly;
-      homeBtns[7].querySelector('.d').textContent = t.descShortcutsOnly || i18n.en.descShortcutsOnly;
-    }
-  }
+  var homeLabelKeys = {
+    '0':['btnShortcuts','descShortcuts'],
+    '1':['btnAllFolders','descAllFolders'],
+    '2':['btnSingleFolder','descSingleFolder'],
+    '3':['btnSpecific','descSpecific'],
+    '4':['btnRepair','descRepair'],
+    '5':['btnProgramIcons','descProgramIcons'],
+    '6':['btnAnyFiles','descAnyFiles'],
+    '7':['btnShortcutsOnly','descShortcutsOnly']
+  };
+  document.querySelectorAll('#step-home .home-btn[data-home]').forEach(function(button) {
+    var keys = homeLabelKeys[button.getAttribute('data-home')];
+    if (!keys) return;
+    var title = button.querySelector('.t');
+    var description = button.querySelector('.d');
+    if (title) title.textContent = t[keys[0]] || i18n.en[keys[0]];
+    if (description) description.textContent = t[keys[1]] || i18n.en[keys[1]];
+  });
+  var moreToolsLabel = el('moreToolsLabel');
+  if (moreToolsLabel) moreToolsLabel.textContent = t.moreToolsLabel || i18n.en.moreToolsLabel;
+  var moreToolsDescription = el('moreToolsDescription');
+  if (moreToolsDescription) moreToolsDescription.textContent = t.moreToolsDescription || i18n.en.moreToolsDescription;
+  var homeUtilitiesTitle = el('homeUtilitiesTitle');
+  if (homeUtilitiesTitle) homeUtilitiesTitle.textContent = t.homeUtilitiesTitle || i18n.en.homeUtilitiesTitle;
 
   var toolBtns = document.querySelectorAll('.tool-btn');
   if(toolBtns.length >= 4) {
@@ -2006,7 +2105,7 @@ function applyLang() {
   var startOver = document.querySelector('#reviewBtns .g-bad');
   if(startOver) startOver.textContent = t.btnStartOver;
 
-  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.59</span>';
+  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.60</span>';
   var repH2 = document.querySelector('#step-report h2'); if(repH2) repH2.textContent = t.reportTitle;
   var repSub = document.querySelector('#step-report .sub'); if(repSub) repSub.textContent = t.reportSub;
   var repBtns = document.querySelectorAll('#reportBtns button');
@@ -2520,10 +2619,12 @@ function showHome(){
   updateFolderScreenLabels();
   // If there is still no key, stay on the key screen.
   show('step-home');
+  var moreToolsMenu = el('moreToolsMenu');
+  if (moreToolsMenu) moreToolsMenu.open = false;
   state.homeFocus = 0; focusHome();
 }
 function focusHome(){
-  document.querySelectorAll('.home-btn').forEach(function(b,i){ b.classList.toggle('focus', i===state.homeFocus); });
+  document.querySelectorAll('#homePrimaryGrid .home-btn').forEach(function(b,i){ b.classList.toggle('focus', i===state.homeFocus); });
 }
 
 
@@ -3954,7 +4055,7 @@ function openFailureLog(){
   }).catch(function(e){ alert(e.message || 'Could not open the diagnostic log.'); });
 }
 
-var gisUpdateState = { latest:null, currentVersion:'6.59' };
+var gisUpdateState = { latest:null, currentVersion:'6.60' };
 function setUpdateStatus(message,isError){
   var node = $('updateStatus');
   if (node){ node.textContent = message; node.style.borderLeft = isError ? '3px solid var(--bad)' : '3px solid var(--accent2)'; }
@@ -3974,7 +4075,7 @@ function checkForUpdates(){
   api('/api/update-check',{}).then(function(r){
     if (!r || !r.ok) { setUpdateStatus((r && r.error) || 'GitHub update check failed.',true); return; }
     gisUpdateState.latest = r;
-    gisUpdateState.currentVersion = r.currentVersion || '6.59';
+    gisUpdateState.currentVersion = r.currentVersion || '6.60';
     if ($('updateVersionLabel')) $('updateVersionLabel').textContent = 'v' + gisUpdateState.currentVersion;
     if (r.updateAvailable){
       setUpdateStatus('Update available: v' + r.latestVersion + ' (currently v' + r.currentVersion + ').',false);
@@ -4069,12 +4170,28 @@ document.addEventListener('keydown', function(e){
   if (!isTyping(e) && (e.key === '-' || e.key === '_')){ e.preventDefault(); zoomOut(); return; }
 
   if (visible('step-home')){
-    var homeCount = document.querySelectorAll('.home-btn').length;
-    if (e.key === 'ArrowRight'){ if (state.homeFocus + 1 < homeCount && state.homeFocus % 3 < 2) state.homeFocus++; focusHome(); e.preventDefault(); }
-    else if (e.key === 'ArrowLeft'){ if (state.homeFocus > 0 && state.homeFocus % 3 > 0) state.homeFocus--; focusHome(); e.preventDefault(); }
-    else if (e.key === 'ArrowDown'){ state.homeFocus = Math.min(homeCount-1, state.homeFocus+3); focusHome(); e.preventDefault(); }
-    else if (e.key === 'ArrowUp'){ state.homeFocus = Math.max(0, state.homeFocus-3); focusHome(); e.preventDefault(); }
-    else if (e.key === 'Enter'){ document.querySelectorAll('.home-btn')[state.homeFocus].click(); }
+    var moreToolsMenu = $('moreToolsMenu');
+    if (moreToolsMenu && moreToolsMenu.contains(e.target)) return;
+    var homeButtons = document.querySelectorAll('#homePrimaryGrid .home-btn');
+    var homeCount = homeButtons.length;
+    if (e.key === 'ArrowRight'){
+      if (state.homeFocus + 1 < homeCount) state.homeFocus++;
+      focusHome(); e.preventDefault();
+    }
+    else if (e.key === 'ArrowLeft'){
+      if (state.homeFocus > 0) state.homeFocus--;
+      focusHome(); e.preventDefault();
+    }
+    else if (e.key === 'ArrowDown'){
+      var moreToolsSummary = moreToolsMenu ? moreToolsMenu.querySelector('summary') : null;
+      if (moreToolsSummary) { moreToolsSummary.focus(); e.preventDefault(); }
+    }
+    else if (e.key === 'Enter'){
+      var focusedHomeButton = e.target && e.target.closest ? e.target.closest('#homePrimaryGrid .home-btn') : null;
+      e.preventDefault();
+      if (focusedHomeButton) focusedHomeButton.click();
+      else if (homeButtons[state.homeFocus]) homeButtons[state.homeFocus].click();
+    }
     return;
   }
   if (visible('step-folder')){
