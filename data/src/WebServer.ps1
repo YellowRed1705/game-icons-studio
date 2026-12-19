@@ -131,9 +131,9 @@ function Get-ScanInventoryKey {
 function Get-GameLibraryInventoryPaths {
     param([Parameter(Mandatory)][string]$Folder,[Parameter(Mandatory)][ValidateSet('shortcuts','game_files')][string]$Mode)
     if ([string]::IsNullOrWhiteSpace($Folder) -or -not (Test-Path -LiteralPath $Folder -PathType Container)) { return @() }
-    $extensions = @('.lnk')
+    $extensions = @('.lnk','.url','.website')
     if ($Mode -eq 'game_files') {
-        $extensions = @('.lnk','.url','.exe','.bat','.cmd','.gb','.gbc','.gba','.nds','.dsi','.3ds','.cia','.cxi','.3dsx','.n64','.z64','.v64','.nes','.fds','.sfc','.smc','.md','.gen','.wud','.wux','.wua','.rpx','.nsp','.xci','.nca','.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom')
+        $extensions = @('.lnk','.url','.website','.appref-ms','.exe','.bat','.cmd','.gb','.gbc','.gba','.nds','.dsi','.3ds','.cia','.cxi','.3dsx','.n64','.z64','.v64','.nes','.fds','.sfc','.smc','.md','.gen','.wud','.wux','.wua','.rpx','.nsp','.xci','.nca','.iso','.chd','.cso','.pbp','.wbfs','.rvz','.gcm','.gcz','.cdi','.gdi','.rom')
     }
     try {
         return @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
