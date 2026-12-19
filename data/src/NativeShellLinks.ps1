@@ -207,9 +207,10 @@ function Get-NativeShellLinkInfo {
 
 function Set-NativeShellLinkIcon {
     param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$IconPath,[int]$IconIndex = 0)
+    $fullIconPath = if ([string]::IsNullOrWhiteSpace($IconPath)) { '' } else { [System.IO.Path]::GetFullPath($IconPath) }
     return [GIS.NativeShellLinkApi]::SetIcon(
         [System.IO.Path]::GetFullPath($Path),
-        [System.IO.Path]::GetFullPath($IconPath),
+        $fullIconPath,
         $IconIndex
     )
 }
