@@ -1,5 +1,5 @@
 # ============================================================
-#  Main.ps1 - Game Icons Studio (v6.54)
+#  Main.ps1 - Game Icons Studio (v6.55)
 #  Menu: Full Auto | Smart Auto | Manual | Selected Files Only
 #        Revision | Manual Search | Rebuild | Cache
 # ============================================================
@@ -37,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
 function Show-Banner {
     Write-Host ''
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
-    Write-Host '   GAME ICONS STUDIO  v6.54' -ForegroundColor Cyan
+    Write-Host '   GAME ICONS STUDIO  v6.55' -ForegroundColor Cyan
     Write-Host '   Game and app icons, with safe restore history.' -ForegroundColor Gray
     Write-Host '   Find game covers and app icons. Modernize your shortcuts.' -ForegroundColor DarkGray
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
@@ -707,6 +707,7 @@ function Invoke-ApplyPipeline {
 
     $applyDone = 0
     $applyTotal = @($Shortcuts).Count
+    $elevationQueue = New-Object System.Collections.Generic.List[object]
     Send-ApplyProgress -Callback $ProgressCallback -Phase 'apply' -Current 0 -Total $applyTotal -Label 'Applying icons to shortcuts' -Status 'running'
     foreach ($s in $Shortcuts) {
         $applyDone++
@@ -765,11 +766,63 @@ function Invoke-ApplyPipeline {
             $s.Detail = if ($r.Placeholder) { '-> placeholder cover' } else { "-> $([System.IO.Path]::GetFileName($r.IcoPath))" }
             Write-Log "Updated: $($s.Name)" 'OK' $true
         } catch {
-            $s.Status = 'Failed'
-            $s.Detail = $_.Exception.Message
-            Write-Log "Failed to update '$($s.Name)': $($_.Exception.Message)" 'ERROR' $true
+            $isExistingShortcut = ([System.IO.Path]::GetExtension([string]$s.Path) -ieq '.lnk') -and
+                (-not $isFolder) -and
+                (-not ($s.PSObject.Properties.Name -contains 'IsGeneratedFileShortcut' -and [bool]$s.IsGeneratedFileShortcut))
+            if ($isExistingShortcut -and
+                (Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
+                -not (Test-CurrentProcessIsAdministrator)) {
+                $elevationQueue.Add([PSCustomObject]@{
+                    ShortcutPath = [string]$s.Path
+                    IcoPath = [string]$r.IcoPath
+                    Item = $s
+                })
+                $s.Status = 'Pending'
+                $s.Detail = 'Waiting for one administrator approval to update this protected shortcut.'
+                Write-Log "Shortcut needs elevated write access; queued for the single batch permission prompt: $($s.Path)" 'WARN' $true
+            } else {
+                $s.Status = 'Failed'
+                $s.Detail = $_.Exception.Message
+                Write-Log "Failed to update '$($s.Name)': $($_.Exception.Message)" 'ERROR' $true
+            }
         }
     }
+
+    if ($elevationQueue.Count -gt 0) {
+        try {
+            $elevatedUpdates = @(
+                foreach ($queued in $elevationQueue) {
+                    [PSCustomObject]@{ ShortcutPath = $queued.ShortcutPath; IcoPath = $queued.IcoPath }
+                }
+            )
+            $elevatedResults = @(Invoke-ElevatedShortcutIconUpdates -Updates $elevatedUpdates)
+            foreach ($queued in $elevationQueue) {
+                $result = $elevatedResults | Where-Object {
+                    [string]::Equals([string]$_.ShortcutPath,[string]$queued.ShortcutPath,[System.StringComparison]::OrdinalIgnoreCase)
+                } | Select-Object -First 1
+                if ($null -ne $result -and [bool]$result.Success) {
+                    $queued.Item.Status = 'Updated'
+                    $queued.Item.Detail = '-> ' + [System.IO.Path]::GetFileName($queued.IcoPath) + ' (administrator approval)'
+                    Write-Log "Updated with administrator approval: $($queued.Item.Name)" 'OK' $true
+                } else {
+                    $queued.Item.Status = 'Failed'
+                    $queued.Item.Detail = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
+                        [string]$result.Error
+                    } else {
+                        'The elevated helper did not return a verified result for this shortcut.'
+                    }
+                    Write-Log "Elevated update failed for '$($queued.Item.Name)': $($queued.Item.Detail)" 'ERROR' $true
+                }
+            }
+        } catch {
+            foreach ($queued in $elevationQueue) {
+                $queued.Item.Status = 'Failed'
+                $queued.Item.Detail = $_.Exception.Message
+            }
+            Write-Log "The elevated shortcut batch did not complete: $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
     Complete-InlineProgress
     Send-ApplyProgress -Callback $ProgressCallback -Phase 'apply' -Current $applyTotal -Total $applyTotal -Label 'Shortcut updates complete' -Status 'complete'
     $phaseTimes.Add([PSCustomObject]@{ Name = 'Apply'; Span = $swPhase.Elapsed })

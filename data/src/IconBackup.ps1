@@ -108,7 +108,7 @@ function New-IconBackupTransaction {
         SchemaVersion = 1
         Id = $id
         CreatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-        AppVersion = '6.54'
+        AppVersion = '6.55'
         Label = 'Icon change transaction'
         RestoredAt = ''
         Items = @()
@@ -309,8 +309,10 @@ function Restore-IconBackupTransaction {
     try { $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
     catch { return @{ ok = $false; error = 'Restore point manifest is unreadable.'; restoredCount = 0; failedCount = 0; failures = @() } }
 
+    $previousRestoredAt = [string]$manifest.RestoredAt
     $restored = 0
     $failures = New-Object System.Collections.Generic.List[string]
+    $elevatedRestoreQueue = New-Object System.Collections.Generic.List[object]
     foreach ($entry in @($manifest.Items)) {
         try {
             # Restore each original file (including prior managed ICO files) first.
@@ -325,8 +327,26 @@ function Restore-IconBackupTransaction {
                     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Shortcut no longer exists: $path" }
                     $wsh = Get-WshShell
                     $lnk = $wsh.CreateShortcut($path)
-                    $lnk.IconLocation = [string]$entry.PreviousIconLocation
-                    $lnk.Save()
+                    try {
+                        $lnk.IconLocation = [string]$entry.PreviousIconLocation
+                        $lnk.Save()
+                    } catch {
+                        if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
+                            -not (Test-CurrentProcessIsAdministrator)) {
+                            $elevatedRestoreQueue.Add([PSCustomObject]@{
+                                ShortcutPath = $path
+                                IconLocation = [string]$entry.PreviousIconLocation
+                                Name = [string]$entry.Name
+                            })
+                            Write-Log "Restore needs administrator access; queued for the one-time batch prompt: $path" 'WARN' $true
+                        } else {
+                            throw
+                        }
+                    } finally {
+                        if ($null -ne $lnk -and [System.Runtime.InteropServices.Marshal]::IsComObject($lnk)) {
+                            try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($lnk) } catch { }
+                        }
+                    }
                 }
             } elseif ([string]$entry.Type -eq 'folder') {
                 $path = [string]$entry.TargetPath
@@ -342,7 +362,50 @@ function Restore-IconBackupTransaction {
         }
     }
 
-    $manifest.RestoredAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    if ($elevatedRestoreQueue.Count -gt 0) {
+        try {
+            $restoreUpdates = @(
+                foreach ($queued in $elevatedRestoreQueue) {
+                    [PSCustomObject]@{
+                        ShortcutPath = [string]$queued.ShortcutPath
+                        IconLocation = [string]$queued.IconLocation
+                    }
+                }
+            )
+            $restoreResults = @(Invoke-ElevatedShortcutIconUpdates -Updates $restoreUpdates)
+            foreach ($queued in $elevatedRestoreQueue) {
+                $result = $restoreResults | Where-Object {
+                    [string]::Equals([string]$_.ShortcutPath,[string]$queued.ShortcutPath,[System.StringComparison]::OrdinalIgnoreCase)
+                } | Select-Object -First 1
+                if ($null -eq $result -or -not [bool]$result.Success) {
+                    $restored--
+                    $message = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
+                        [string]$result.Error
+                    } else {
+                        'The elevated restore helper did not return a verified result.'
+                    }
+                    $failures.Add("$([string]$queued.Name): $message")
+                    Write-Log "Elevated restore failed for '$([string]$queued.Name)': $message" 'ERROR' $true
+                } else {
+                    Write-Log "Restored shortcut icon with administrator approval: $([string]$queued.Name)" 'OK' $true
+                }
+            }
+        } catch {
+            foreach ($queued in $elevatedRestoreQueue) {
+                $restored--
+                $failures.Add("$([string]$queued.Name): $($_.Exception.Message)")
+            }
+            Write-Log "The elevated Restore batch did not complete: $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
+    if ($failures.Count -eq 0 -and $restored -gt 0) {
+        $manifest.RestoredAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    } else {
+        # A cancelled/failed restore stays available for a retry. Keep an
+        # earlier successful restore timestamp if this is a later retry.
+        $manifest.RestoredAt = $previousRestoredAt
+    }
     $manifest.RestoreResult = [ordered]@{ RestoredCount = $restored; FailedCount = $failures.Count }
     try { Save-IconBackupManifest -TransactionFolder $transactionFolder -Manifest $manifest } catch { }
     if ($restored -gt 0) { try { Update-ExplorerIcons } catch { } }

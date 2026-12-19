@@ -100,11 +100,243 @@ function Test-ValidIcoFile {
     } catch { return $false }
 }
 
+function Get-ShortcutIconPathFromLocation {
+    param([AllowEmptyString()][string]$IconLocation)
+    if ([string]::IsNullOrWhiteSpace($IconLocation)) { return '' }
+    $value = $IconLocation.Trim()
+    if ($value -match '^"(?<path>.*)",-?\d+$') { return [string]$matches['path'] }
+    if ($value -match '^(?<path>.*),-?\d+$') { return ([string]$matches['path']).Trim('"') }
+    return $value.Trim('"')
+}
+
+function Test-ShortcutAccessDeniedException {
+    param([Parameter(Mandatory)][System.Exception]$Exception)
+    $current = $Exception
+    while ($null -ne $current) {
+        if ($current -is [System.UnauthorizedAccessException] -or
+            $current -is [System.Security.SecurityException]) {
+            return $true
+        }
+        try {
+            if (([int]$current.HResult -band 0xFFFF) -eq 5) { return $true }
+        } catch { }
+        if ([string]$current.Message -match '(?i)(access is denied|access denied|permission denied|unauthorized access|e_accessdenied)') {
+            return $true
+        }
+        $current = $current.InnerException
+    }
+    return $false
+}
+
+function Test-CurrentProcessIsAdministrator {
+    try {
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
+        return $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $false
+    }
+}
+
+function Invoke-ElevatedShortcutIconUpdates {
+    <#
+        Applies a batch of existing .lnk icon changes in one elevated Windows
+        PowerShell process. It accepts either a new ICO path or an exact prior
+        IconLocation string for Undo/Restore. The parent app stays unelevated.
+    #>
+    param([Parameter(Mandatory)][object[]]$Updates)
+
+    $payload = @(
+        foreach ($update in $Updates) {
+            $shortcutPath = [System.IO.Path]::GetFullPath([string]$update.ShortcutPath)
+            if ([System.IO.Path]::GetExtension($shortcutPath) -ine '.lnk') {
+                throw "Elevated shortcut update accepts only existing .lnk files: $shortcutPath"
+            }
+            if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
+                throw "Shortcut not found: $shortcutPath"
+            }
+            if ($update.PSObject.Properties.Name -contains 'IconLocation') {
+                $iconLocation = [string]$update.IconLocation
+                $expectedIconPath = ''
+            } else {
+                $icoPath = [System.IO.Path]::GetFullPath([string]$update.IcoPath)
+                if (-not (Test-ValidIcoFile -Path $icoPath)) {
+                    throw "Icon file is missing or invalid: $icoPath"
+                }
+                $iconLocation = '"' + $icoPath + '",0'
+                $expectedIconPath = $icoPath
+            }
+            [PSCustomObject]@{
+                ShortcutPath = $shortcutPath
+                IconLocation = $iconLocation
+                ExpectedIconPath = $expectedIconPath
+            }
+        }
+    )
+    if ($payload.Count -eq 0) { return @() }
+
+    $tempFolder = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Elevated-Icons-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tempFolder -Force -ErrorAction Stop | Out-Null
+    # Standard-user UAC prompts may request credentials for a different local
+    # administrator account. Grant the Administrators group access to this
+    # short-lived exchange folder so that account can read the payload and
+    # return the verified result without granting access to the full user TEMP.
+    try {
+        $tempAcl = Get-Acl -LiteralPath $tempFolder -ErrorAction Stop
+        $adminSid = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+        $adminRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+            $adminSid,
+            [System.Security.AccessControl.FileSystemRights]::Modify,
+            ([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit),
+            [System.Security.AccessControl.PropagationFlags]::None,
+            [System.Security.AccessControl.AccessControlType]::Allow
+        )
+        [void]$tempAcl.AddAccessRule($adminRule)
+        Set-Acl -LiteralPath $tempFolder -AclObject $tempAcl -ErrorAction Stop
+    } catch {
+        Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue
+        throw "Could not prepare the temporary elevated-update exchange folder: $($_.Exception.Message)"
+    }
+    $payloadPath = Join-Path $tempFolder 'updates.json'
+    $resultPath = Join-Path $tempFolder 'results.json'
+
+    try {
+        $json = ConvertTo-Json -InputObject @($payload) -Depth 5 -Compress
+        [System.IO.File]::WriteAllText($payloadPath,$json,(New-Object System.Text.UTF8Encoding($false)))
+
+        $payloadLiteral = "'" + $payloadPath.Replace("'","''") + "'"
+        $resultLiteral = "'" + $resultPath.Replace("'","''") + "'"
+        $childScript = @'
+$ErrorActionPreference = 'Stop'
+$payloadPath = __GIS_PAYLOAD_PATH__
+$resultPath = __GIS_RESULT_PATH__
+$results = New-Object 'System.Collections.Generic.List[object]'
+$wsh = $null
+try {
+    $updates = @(ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($payloadPath)))
+    $wsh = New-Object -ComObject WScript.Shell
+    foreach ($update in $updates) {
+        $link = $null
+        $verify = $null
+        $attributes = $null
+        $wasReadOnly = $false
+        $shortcutPath = [string]$update.ShortcutPath
+        try {
+            $shortcutPath = [System.IO.Path]::GetFullPath($shortcutPath)
+            if ([System.IO.Path]::GetExtension($shortcutPath) -ine '.lnk') { throw 'Only .lnk shortcuts can be updated by this helper.' }
+            if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw "Shortcut not found: $shortcutPath" }
+
+            $attributes = [System.IO.File]::GetAttributes($shortcutPath)
+            $wasReadOnly = (($attributes -band [System.IO.FileAttributes]::ReadOnly) -ne 0)
+            if ($wasReadOnly) {
+                [System.IO.File]::SetAttributes($shortcutPath,($attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)))
+            }
+
+            $link = $wsh.CreateShortcut($shortcutPath)
+            $originalTarget = [string]$link.TargetPath
+            $originalArguments = [string]$link.Arguments
+            $originalWorkingDirectory = [string]$link.WorkingDirectory
+            $originalDescription = [string]$link.Description
+            $originalHotkey = [string]$link.Hotkey
+            $originalWindowStyle = [int]$link.WindowStyle
+            $link.IconLocation = [string]$update.IconLocation
+            $link.Save()
+            if ($null -ne $link -and [System.Runtime.InteropServices.Marshal]::IsComObject($link)) {
+                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($link)
+            }
+            $link = $null
+
+            $verify = $wsh.CreateShortcut($shortcutPath)
+            if ([string]$verify.TargetPath -ne $originalTarget -or
+                [string]$verify.Arguments -ne $originalArguments -or
+                [string]$verify.WorkingDirectory -ne $originalWorkingDirectory -or
+                [string]$verify.Description -ne $originalDescription -or
+                [string]$verify.Hotkey -ne $originalHotkey -or
+                [int]$verify.WindowStyle -ne $originalWindowStyle) {
+                throw "Shortcut launch settings changed unexpectedly: $shortcutPath"
+            }
+
+            $persistedIcon = [string]$verify.IconLocation
+            if (-not [string]::IsNullOrWhiteSpace([string]$update.ExpectedIconPath)) {
+                $persistedPath = $persistedIcon
+                if ($persistedIcon -match '^"(?<path>.*)",-?\d+$') {
+                    $persistedPath = [string]$matches['path']
+                } elseif ($persistedIcon -match '^(?<path>.*),-?\d+$') {
+                    $persistedPath = ([string]$matches['path']).Trim('"')
+                } else {
+                    $persistedPath = $persistedIcon.Trim('"')
+                }
+                if ($persistedPath -ine [string]$update.ExpectedIconPath) {
+                    throw "Windows did not persist the new icon location. Expected '$([string]$update.ExpectedIconPath)', received '$persistedIcon'."
+                }
+            } elseif ($persistedIcon -cne [string]$update.IconLocation) {
+                throw "Windows did not restore the previous icon location. Expected '$([string]$update.IconLocation)', received '$persistedIcon'."
+            }
+
+            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $true; Error = '' })
+        } catch {
+            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $false; Error = $_.Exception.Message })
+        } finally {
+            foreach ($comObject in @($verify,$link)) {
+                if ($null -ne $comObject) {
+                    try {
+                        if ([System.Runtime.InteropServices.Marshal]::IsComObject($comObject)) {
+                            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
+                        }
+                    } catch { }
+                }
+            }
+            if ($wasReadOnly -and $null -ne $attributes -and
+                (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
+                try { [System.IO.File]::SetAttributes($shortcutPath,$attributes) } catch { }
+            }
+        }
+    }
+} catch {
+    $results.Add([PSCustomObject]@{ ShortcutPath = ''; Success = $false; Error = $_.Exception.Message })
+} finally {
+    if ($null -ne $wsh -and [System.Runtime.InteropServices.Marshal]::IsComObject($wsh)) {
+        try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($wsh) } catch { }
+    }
+}
+$resultJson = ConvertTo-Json -InputObject @($results.ToArray()) -Depth 5 -Compress
+[System.IO.File]::WriteAllText($resultPath,$resultJson,(New-Object System.Text.UTF8Encoding($false)))
+if (@($results | Where-Object { -not $_.Success }).Count -gt 0) { exit 2 }
+exit 0
+'@
+        $childScript = $childScript.Replace('__GIS_PAYLOAD_PATH__',$payloadLiteral).Replace('__GIS_RESULT_PATH__',$resultLiteral)
+        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
+        $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) {
+            $command = Get-Command powershell.exe -ErrorAction Stop
+            $windowsPowerShell = $command.Source
+        }
+        $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $encoded
+        Write-Log "Requesting one administrator approval to update or restore $($payload.Count) protected shortcut(s)." 'WARN' $true
+        $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+
+        if (-not (Test-Path -LiteralPath $resultPath -PathType Leaf)) {
+            if ($process.ExitCode -eq 1223) {
+                throw 'Administrator approval was cancelled. No protected shortcuts were changed.'
+            }
+            throw "The elevated shortcut helper did not return a result (exit code $($process.ExitCode))."
+        }
+        $resultJson = [System.IO.File]::ReadAllText($resultPath)
+        return ,@(ConvertFrom-Json -InputObject $resultJson)
+    } catch {
+        if ($_.Exception.Message -match '(?i)(cancel|denied|0x80070005|elevation)') {
+            throw "Administrator approval was not completed. Protected shortcuts were left unchanged. $($_.Exception.Message)"
+        }
+        throw "Elevated shortcut update failed. $($_.Exception.Message)"
+    } finally {
+        try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
+}
 function Set-ShortcutIcon {
     <#
         Changes only IconLocation and verifies the persisted value.
-        A fresh WScript.Shell COM instance per attempt avoids stale shell state
-        while Explorer, cloud-sync clients or other readers touch the shortcut.
+        Normal user-level writes stay unelevated; protected paths are queued
+        by the apply pipeline for one optional, batched UAC approval.
     #>
     param(
         [Parameter(Mandatory)][string]$ShortcutPath,
@@ -117,6 +349,7 @@ function Set-ShortcutIcon {
     $fullShortcut = [System.IO.Path]::GetFullPath($ShortcutPath)
     $fullIco = [System.IO.Path]::GetFullPath($IcoPath)
     $lastError = ''
+    $accessDenied = $false
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
         $wsh = $null; $link = $null; $verifyShell = $null; $verify = $null
         $originalAttributes = $null; $wasReadOnly = $false
@@ -133,7 +366,10 @@ function Set-ShortcutIcon {
             $originalTarget = [string]$link.TargetPath
             $originalArguments = [string]$link.Arguments
             $originalWorkingDirectory = [string]$link.WorkingDirectory
-            $link.IconLocation = "$fullIco,0"
+            $originalDescription = [string]$link.Description
+            $originalHotkey = [string]$link.Hotkey
+            $originalWindowStyle = [int]$link.WindowStyle
+            $link.IconLocation = '"' + $fullIco + '",0'
             $link.Save()
 
             if ($null -ne $link -and [System.Runtime.InteropServices.Marshal]::IsComObject($link)) {
@@ -150,19 +386,26 @@ function Set-ShortcutIcon {
             $verify = $verifyShell.CreateShortcut($fullShortcut)
             if ([string]$verify.TargetPath -ne $originalTarget -or
                 [string]$verify.Arguments -ne $originalArguments -or
-                [string]$verify.WorkingDirectory -ne $originalWorkingDirectory) {
+                [string]$verify.WorkingDirectory -ne $originalWorkingDirectory -or
+                [string]$verify.Description -ne $originalDescription -or
+                [string]$verify.Hotkey -ne $originalHotkey -or
+                [int]$verify.WindowStyle -ne $originalWindowStyle) {
                 throw "Shortcut launch settings changed unexpectedly while updating its icon: $fullShortcut"
             }
-            $persistedIcon = ([string]$verify.IconLocation -split ',')[0].Trim().Trim('"')
+            $persistedIcon = Get-ShortcutIconPathFromLocation -IconLocation ([string]$verify.IconLocation)
             if ($persistedIcon -ine $fullIco) {
-                throw "Windows did not persist the new icon location. Expected '$fullIco', received '$persistedIcon'."
+                throw "Windows did not persist the new icon location. Expected '$fullIco', received '$([string]$verify.IconLocation)'."
             }
             if ($attempt -gt 1) {
-                Write-Log "Shortcut icon update succeeded on retry $attempt/${MaxAttempts}: $fullShortcut" 'WARN'
+                Write-Log "Shortcut icon update succeeded on retry $attempt/$MaxAttempts: $fullShortcut" 'WARN'
             }
             return $true
         } catch {
             $lastError = $_.Exception.Message
+            if (Test-ShortcutAccessDeniedException -Exception $_.Exception) {
+                $accessDenied = $true
+                break
+            }
             if ($attempt -lt $MaxAttempts) {
                 Write-Log "Shortcut icon update attempt $attempt/$MaxAttempts failed for '$fullShortcut': $lastError. Retrying with a fresh Shell COM object." 'WARN'
                 Start-Sleep -Milliseconds (250 * $attempt)
@@ -183,6 +426,9 @@ function Set-ShortcutIcon {
                 }
             }
         }
+    }
+    if ($accessDenied) {
+        throw [System.UnauthorizedAccessException]::new("ACCESS_DENIED: $lastError")
     }
     throw "Could not persist the custom icon after $MaxAttempts attempts: $fullShortcut. Last error: $lastError"
 }
