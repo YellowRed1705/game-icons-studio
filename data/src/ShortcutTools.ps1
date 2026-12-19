@@ -40,10 +40,9 @@ function Get-Shortcuts {
     $results = New-Object System.Collections.Generic.List[object]
     $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Extension -in @('.lnk','.url','.website') })
-    $wsh = Get-WshShell
     foreach ($file in $files) {
         try {
-            if ($file.Extension -ieq '.url') {
+            if ($file.Extension -in @('.url','.website')) {
                 $info = Get-InternetShortcutInfo -Path $file.FullName
                 if (-not (Test-SupportedLauncherUri -Url $info.Url)) {
                     Write-Log "Unsupported launcher protocol skipped: $($file.FullName) -> $($info.Url)" 'WARN'
@@ -57,14 +56,14 @@ function Get-Shortcuts {
                     NormalizedName=$null; Status='Pending'; Detail='Native Internet Shortcut'
                 })
             } else {
-                $lnk = $wsh.CreateShortcut($file.FullName)
+                $lnk = Get-NativeShellLinkInfo -Path $file.FullName
                 $results.Add([PSCustomObject]@{
                     Path=$file.FullName
                     Name=[System.IO.Path]::GetFileNameWithoutExtension($file.Name)
-                    Target=[string]$lnk.TargetPath
+                    Target=[string]$lnk.Target
                     Arguments=[string]$lnk.Arguments
                     WorkingDirectory=[string]$lnk.WorkingDirectory
-                    IconLocation=[string]$lnk.IconLocation
+                    IconLocation=([string]$lnk.IconPath + ',' + [string]$lnk.IconIndex)
                     NormalizedName=$null
                     Status='Pending'
                     Detail=''
@@ -332,9 +331,8 @@ exit 0
 }
 function Set-ShortcutIcon {
     <#
-        Changes only IconLocation and verifies the persisted value.
-        Normal user-level writes stay unelevated; protected paths are queued
-        by the apply pipeline for one optional, batched UAC approval.
+        Changes only the icon location through the Unicode IShellLinkW API.
+        Original launch metadata is read back and verified by the native layer.
     #>
     param(
         [Parameter(Mandatory)][string]$ShortcutPath,
@@ -346,97 +344,44 @@ function Set-ShortcutIcon {
 
     $fullShortcut = [System.IO.Path]::GetFullPath($ShortcutPath)
     $fullIco = [System.IO.Path]::GetFullPath($IcoPath)
-    $lastError = ''
-    $accessDenied = $false
+    $lastException = $null
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
-        $wsh = $null; $link = $null; $verifyShell = $null; $verify = $null
-        $originalAttributes = $null; $wasReadOnly = $false
+        $originalAttributes = [System.IO.File]::GetAttributes($fullShortcut)
+        $wasReadOnly = (($originalAttributes -band [System.IO.FileAttributes]::ReadOnly) -ne 0)
         try {
-            if (-not (Test-Path -LiteralPath $fullShortcut -PathType Leaf)) { throw "Shortcut disappeared before icon update: $fullShortcut" }
-            $originalAttributes = [System.IO.File]::GetAttributes($fullShortcut)
-            $wasReadOnly = (($originalAttributes -band [System.IO.FileAttributes]::ReadOnly) -ne 0)
             if ($wasReadOnly) {
-                [System.IO.File]::SetAttributes($fullShortcut, ($originalAttributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)))
+                [System.IO.File]::SetAttributes($fullShortcut,($originalAttributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)))
             }
-
-            $wsh = New-Object -ComObject WScript.Shell
-            $link = $wsh.CreateShortcut($fullShortcut)
-            $originalTarget = [string]$link.TargetPath
-            $originalArguments = [string]$link.Arguments
-            $originalWorkingDirectory = [string]$link.WorkingDirectory
-            $originalDescription = [string]$link.Description
-            $originalHotkey = [string]$link.Hotkey
-            $originalWindowStyle = [int]$link.WindowStyle
-            $link.IconLocation = '"' + $fullIco + '",0'
-            $link.Save()
-
-            if ($null -ne $link -and [System.Runtime.InteropServices.Marshal]::IsComObject($link)) {
-                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($link)
-            }
-            $link = $null
-            if ($null -ne $wsh -and [System.Runtime.InteropServices.Marshal]::IsComObject($wsh)) {
-                [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($wsh)
-            }
-            $wsh = $null
-
-            Start-Sleep -Milliseconds (100 + (100 * $attempt))
-            $verifyShell = New-Object -ComObject WScript.Shell
-            $verify = $verifyShell.CreateShortcut($fullShortcut)
-            if ([string]$verify.TargetPath -ne $originalTarget -or
-                [string]$verify.Arguments -ne $originalArguments -or
-                [string]$verify.WorkingDirectory -ne $originalWorkingDirectory -or
-                [string]$verify.Description -ne $originalDescription -or
-                [string]$verify.Hotkey -ne $originalHotkey -or
-                [int]$verify.WindowStyle -ne $originalWindowStyle) {
-                throw "Shortcut launch settings changed unexpectedly while updating its icon: $fullShortcut"
-            }
-            $persistedIcon = Get-ShortcutIconPathFromLocation -IconLocation ([string]$verify.IconLocation)
-            if ($persistedIcon -ine $fullIco) {
-                throw "Windows did not persist the new icon location. Expected '$fullIco', received '$([string]$verify.IconLocation)'."
-            }
+            $null = Set-NativeShellLinkIcon -Path $fullShortcut -IconPath $fullIco -IconIndex 0
             if ($attempt -gt 1) {
-                Write-Log "Shortcut icon update succeeded on retry $attempt/${MaxAttempts}: $fullShortcut" 'WARN'
+                Write-Log "Unicode Shell Link icon update succeeded on retry $attempt/$MaxAttempts: $fullShortcut" 'WARN'
             }
             return $true
         } catch {
-            $lastError = $_.Exception.Message
-            if (Test-ShortcutAccessDeniedException -Exception $_.Exception) {
-                $accessDenied = $true
-                break
+            $lastException = $_.Exception
+            if (Test-ShortcutAccessDeniedException -Exception $lastException) {
+                throw [System.UnauthorizedAccessException]::new("ACCESS_DENIED: $($lastException.Message)",$lastException)
             }
             if ($attempt -lt $MaxAttempts) {
-                Write-Log "Shortcut icon update attempt $attempt/$MaxAttempts failed for '$fullShortcut': $lastError. Retrying with a fresh Shell COM object." 'WARN'
+                Write-Log "IShellLinkW update attempt $attempt/$MaxAttempts failed for '$fullShortcut': $($lastException.Message). Retrying." 'WARN'
                 Start-Sleep -Milliseconds (250 * $attempt)
             }
         } finally {
-            foreach ($comObject in @($verify,$verifyShell,$link,$wsh)) {
-                if ($null -ne $comObject) {
-                    try {
-                        if ([System.Runtime.InteropServices.Marshal]::IsComObject($comObject)) {
-                            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
-                        }
-                    } catch { }
-                }
-            }
-            if ($wasReadOnly -and $null -ne $originalAttributes -and (Test-Path -LiteralPath $fullShortcut -PathType Leaf)) {
-                try { [System.IO.File]::SetAttributes($fullShortcut, $originalAttributes) } catch {
-                    Write-Log "Could not restore original file attributes after updating '$fullShortcut': $($_.Exception.Message)" 'WARN'
+            if ($wasReadOnly -and (Test-Path -LiteralPath $fullShortcut -PathType Leaf)) {
+                try { [System.IO.File]::SetAttributes($fullShortcut,$originalAttributes) } catch {
+                    Write-Log "Could not restore original file attributes on '$fullShortcut': $($_.Exception.Message)" 'WARN'
                 }
             }
         }
     }
-    if ($accessDenied) {
-        throw [System.UnauthorizedAccessException]::new("ACCESS_DENIED: $lastError")
-    }
-    throw "Could not persist the custom icon after $MaxAttempts attempts: $fullShortcut. Last error: $lastError"
+    $lastMessage = if ($lastException) { $lastException.Message } else { 'Unknown Shell Link error.' }
+    throw "Could not persist the custom icon after $MaxAttempts attempts: $fullShortcut. Last error: $lastMessage"
 }
 
 function Set-FileCustomIconShortcut {
     <#
-        Creates a standard Windows .lnk beside an executable, script, ROM or
-        other file whose Explorer icon cannot be individually customized.
-        ROMs use their registered Windows emulator association by default.
-        A detected emulator profile can override the launch target/arguments.
+        Creates a Unicode-safe companion Shell Link for files whose own icon
+        is controlled by a Windows file association.
     #>
     param(
         [Parameter(Mandatory)][string]$FilePath,
@@ -451,56 +396,43 @@ function Set-FileCustomIconShortcut {
 
     $fullFile = [System.IO.Path]::GetFullPath($FilePath)
     $fullIco = [System.IO.Path]::GetFullPath($IcoPath)
+    $fullShortcut = [System.IO.Path]::GetFullPath($ShortcutPath)
     $extension = [System.IO.Path]::GetExtension($fullFile).ToLowerInvariant()
     $directory = [System.IO.Path]::GetDirectoryName($fullFile)
-    $shell = Get-WshShell
-    $link = $shell.CreateShortcut($ShortcutPath)
+    $target = ''
+    $arguments = ''
+    $workingDirectory = $directory
 
     if (-not [string]::IsNullOrWhiteSpace($LaunchTargetPath)) {
         if (-not (Test-Path -LiteralPath $LaunchTargetPath -PathType Leaf)) { throw "Configured emulator or launcher was not found: $LaunchTargetPath" }
-        $link.TargetPath = [System.IO.Path]::GetFullPath($LaunchTargetPath)
-        $link.Arguments = [string]$LaunchArguments
-        $link.WorkingDirectory = if (-not [string]::IsNullOrWhiteSpace($LaunchWorkingDirectory)) { $LaunchWorkingDirectory } else { [System.IO.Path]::GetDirectoryName($LaunchTargetPath) }
+        $target = [System.IO.Path]::GetFullPath($LaunchTargetPath)
+        $arguments = [string]$LaunchArguments
+        if (-not [string]::IsNullOrWhiteSpace($LaunchWorkingDirectory)) { $workingDirectory = [string]$LaunchWorkingDirectory }
+        else { $workingDirectory = [System.IO.Path]::GetDirectoryName($target) }
     } elseif ($extension -in @('.ps1','.psm1','.psd1')) {
-        $psExe = $null
-        try { $psExe = (Get-Command pwsh.exe -ErrorAction Stop).Source } catch { }
-        if ([string]::IsNullOrWhiteSpace($psExe)) {
-            try { $psExe = (Get-Command powershell.exe -ErrorAction Stop).Source } catch { }
+        $engine = ''
+        try { $engine = (Get-Command pwsh.exe -ErrorAction Stop).Source } catch { }
+        if ([string]::IsNullOrWhiteSpace($engine)) {
+            try { $engine = (Get-Command powershell.exe -ErrorAction Stop).Source } catch { }
         }
-        if ([string]::IsNullOrWhiteSpace($psExe)) { throw 'PowerShell executable was not found.' }
-        $link.TargetPath = $psExe
-        $link.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $fullFile + '"'
-        $link.WorkingDirectory = $directory
+        if ([string]::IsNullOrWhiteSpace($engine)) { throw 'PowerShell executable was not found.' }
+        $target = $engine
+        $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $fullFile + '"'
     } elseif ($extension -in @('.bat','.cmd')) {
-        $cmdExe = [string]$env:ComSpec
-        if ([string]::IsNullOrWhiteSpace($cmdExe)) { $cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe' }
-        $link.TargetPath = $cmdExe
-        $link.Arguments = '/d /c ""' + $fullFile + '""'
-        $link.WorkingDirectory = $directory
+        $target = [string]$env:ComSpec
+        if ([string]::IsNullOrWhiteSpace($target)) { $target = Join-Path $env:SystemRoot 'System32\cmd.exe' }
+        $arguments = '/d /c ""' + $fullFile + '""'
     } else {
-        # ShellExecute opens ROMs and other registered document/file types
-        # with their Windows default application (e.g. an installed emulator).
-        $link.TargetPath = $fullFile
-        $link.Arguments = ''
-        $link.WorkingDirectory = $directory
+        $target = $fullFile
     }
 
-    $link.IconLocation = "$fullIco,0"
-    $link.Save()
-
-    if (-not (Test-Path -LiteralPath $ShortcutPath -PathType Leaf)) { throw "Windows did not create the shortcut: $ShortcutPath" }
-    $verify = $shell.CreateShortcut($ShortcutPath)
-    if (([string]$verify.IconLocation -split ',')[0].Trim('"') -ine $fullIco) {
-        throw "Windows did not persist the custom icon on: $ShortcutPath"
+    $null = New-NativeShellLink -ShortcutPath $fullShortcut -Target $target -Arguments $arguments -WorkingDirectory $workingDirectory -IconPath $fullIco -IconIndex 0
+    $verify = Get-NativeShellLinkInfo -Path $fullShortcut
+    if ([string]$verify.Target -ine $target -or [string]$verify.Arguments -ne $arguments -or
+        [string]$verify.WorkingDirectory -ine $workingDirectory -or [string]$verify.IconPath -ine $fullIco) {
+        throw "Unicode Shell Link verification failed for: $fullShortcut"
     }
-    if (-not [string]::IsNullOrWhiteSpace($LaunchTargetPath)) {
-        if ([string]$verify.TargetPath -ine [System.IO.Path]::GetFullPath($LaunchTargetPath) -or
-            [string]$verify.Arguments -ne [string]$LaunchArguments) {
-            throw "The emulator launch command was not saved correctly: $ShortcutPath"
-        }
-    } elseif ($extension -notin @('.ps1','.psm1','.psd1','.bat','.cmd')) {
-        if ([string]$verify.TargetPath -ine $fullFile) { throw "The file association target was not saved correctly: $ShortcutPath" }
-    }
+    return $true
 }
 
 function Get-CurrentIconFile {
@@ -699,7 +631,6 @@ function Get-ShortcutsFromPaths {
     param([Parameter(Mandatory)][string[]]$Paths)
 
     $results = New-Object System.Collections.Generic.List[object]
-    $wsh = Get-WshShell
 
     foreach ($p in $Paths) {
         if ([string]::IsNullOrWhiteSpace($p) -or -not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
@@ -719,14 +650,14 @@ function Get-ShortcutsFromPaths {
                 continue
             }
             if ($extension -ieq '.lnk') {
-                $lnk = $wsh.CreateShortcut($fullPath)
+                $lnk = Get-NativeShellLinkInfo -Path $fullPath
                 $results.Add([PSCustomObject]@{
                     Path = $fullPath
                     Name = [System.IO.Path]::GetFileNameWithoutExtension($fullPath)
-                    Target = [string]$lnk.TargetPath
+                    Target = [string]$lnk.Target
                     Arguments = [string]$lnk.Arguments
                     WorkingDirectory = [string]$lnk.WorkingDirectory
-                    IconLocation = [string]$lnk.IconLocation
+                    IconLocation = ([string]$lnk.IconPath + ',' + [string]$lnk.IconIndex)
                     NormalizedName = $null
                     Status = 'Pending'
                     Detail = ''
@@ -741,8 +672,8 @@ function Get-ShortcutsFromPaths {
             $suffix = 2
             $reuseExisting = $false
             while (Test-Path -LiteralPath $shortcutPath -PathType Leaf) {
-                $existing = $wsh.CreateShortcut($shortcutPath)
-                $isSame = ([string]$existing.TargetPath -ieq $fullPath) -or
+                $existing = Get-NativeShellLinkInfo -Path $shortcutPath
+                $isSame = ([string]$existing.Target -ieq $fullPath) -or
                     ([string]$existing.Arguments).IndexOf($fullPath,[System.StringComparison]::OrdinalIgnoreCase) -ge 0
                 if ($isSame) { $reuseExisting = $true; break }
                 if ($suffix -eq 2) { $shortcutPath = Join-Path $dir ($stem + ' (Custom Icon).lnk') }
