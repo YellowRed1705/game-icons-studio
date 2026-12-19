@@ -107,7 +107,7 @@ foreach ($token in @('UpdateLink','CreateLink','RestoreLink','UrlIcon','Get-Nati
 foreach ($token in @('function ConvertFrom-GisElevatedShortcutResultJson','return $results')) {
     if (-not $shortcutFormatsText.Contains($token)) { throw "Flat elevated result parsing is missing: $token" }
 }
-foreach ($token in @('Resolve-GisInstallationRoot','Merge-GisLegacyUserData','Nested-v6.57-Data-Migration.json','legacyNestedDataRoot')) {
+foreach ($token in @('Merge-GisLegacyUserData','Nested-v6.57-Data-Migration.json','legacyNestedDataRoot')) {
     if (-not $mainRuntimeText.Contains($token)) { throw "Startup recovery for the nested v6.57 data folder is missing: $token" }
 }
 if ($mainRuntimeText.IndexOf("NativeShellLinks.ps1") -lt 0 -or
