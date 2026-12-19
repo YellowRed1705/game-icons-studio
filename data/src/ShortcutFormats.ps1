@@ -7,7 +7,7 @@ function Get-ShortcutLauncherType {
     $ext = [System.IO.Path]::GetExtension([string]$Path).ToLowerInvariant()
     if ($ext -in @('.url','.website')) {
         $scheme = ''
-        try { $scheme = ([uri]$Url).Scheme.ToLowerInvariant() } catch { }
+        if ([string]$Url -match '^(?<scheme>[A-Za-z][A-Za-z0-9+.-]*):') { $scheme = ([string]$matches['scheme']).ToLowerInvariant() }
         switch ($scheme) {
             'steam' { return 'Steam URI shortcut (.url)' }
             'com.epicgames.launcher' { return 'Epic Games URI shortcut (.url)' }
@@ -55,7 +55,7 @@ function Get-InternetShortcutInfo {
         Url = $url.Trim()
         IconFile = $iconFile
         IconIndex = $iconIndex
-        Scheme = $(try { ([uri]$url).Scheme.ToLowerInvariant() } catch { '' })
+        Scheme = $(if ($url -match '^(?<scheme>[A-Za-z][A-Za-z0-9+.-]*):') { ([string]$matches['scheme']).ToLowerInvariant() } else { '' })
     }
 }
 
