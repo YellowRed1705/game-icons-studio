@@ -12,8 +12,28 @@ try {
     . (Join-Path $PSScriptRoot 'ShortcutFormats.ps1')
     if (-not (Test-Path -LiteralPath $PayloadPath -PathType Leaf)) { throw "Elevated operation payload not found: $PayloadPath" }
     $payloadText = [System.IO.File]::ReadAllText($PayloadPath,[System.Text.Encoding]::UTF8)
-    $operations = @(ConvertFrom-Json -InputObject $payloadText)
-    foreach ($operation in $operations) {
+    $decodedOperations = ConvertFrom-Json -InputObject $payloadText
+    $operations = @($decodedOperations)
+
+    # Some PowerShell ConvertTo-Json call sites wrap an already-materialized
+    # array one extra time. Normalize both nested arrays and the object form
+    # whose per-operation fields have been serialized as parallel arrays.
+    if ($operations.Count -eq 1 -and $operations[0] -is [System.Array]) {
+        $operations = @($operations[0])
+    } elseif ($operations.Count -eq 1 -and $operations[0].Path -is [System.Array]) {
+        $source = $operations[0]
+        $operationCount = @($source.Path).Count
+        $normalized = New-Object 'System.Collections.Generic.List[object]'
+        for ($index = 0; $index -lt $operationCount; $index++) {
+            $item = [ordered]@{}
+            foreach ($property in $source.PSObject.Properties) {
+                $value = $property.Value
+                $item[$property.Name] = if ($value -is [System.Array]) { $value[$index] } else { $value }
+            }
+            $normalized.Add([PSCustomObject]$item)
+        }
+        $operations = @($normalized.ToArray())
+    }    foreach ($operation in $operations) {
         $path = [string]$operation.Path
         $success = $false
         $errorText = ''
