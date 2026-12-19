@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.55
+# Game Icons Studio v6.56
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,21 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.55
+## What's new in v6.30–v6.56
+
+<details open>
+<summary><strong>v6.56 — native launcher shortcuts, failure diagnostics and in-app updates</strong></summary>
+
+- Keeps ordinary GOG Galaxy, Steam, Epic Games, Ubisoft Connect, EA, Battle.net and standalone desktop shortcuts as Windows Shell Links (.lnk). Only the icon location is changed; the original target, arguments, working directory and other launch metadata are preserved.
+- Handles native Internet Shortcuts (.url and .website) in place by changing IconFile and IconIndex. The launcher URL and registered protocol handler are retained.
+- Supports standard EXE, BAT, CMD, PowerShell script, ClickOnce (.appref-ms) and common game/ROM file associations by creating a companion Windows shortcut where required.
+- Retries only protected shortcut operations that Windows explicitly denies. Existing links, Internet Shortcuts and generated companion links are collected into one administrator-approved batch; the whole application is not elevated.
+- Makes the Failed summary tile clickable. Each failed item includes its launcher/link type, path, failed stage, exact exception message, HRESULT, target/arguments, technical stack trace and a suggested next step.
+- Saves structured JSON failure reports under Logs and provides Copy diagnostic report / Open detailed log actions.
+- Adds Check for updates on the Home screen. It checks the latest stable GitHub Release, verifies the ZIP size and SHA-256 digest, validates archive paths, stages the update and uses a separate installer with backups/rollback. Administrator approval is requested only if the installation folder is protected.
+- Extends Undo / Restore so native Internet Shortcut files can be restored from the original backup.
+
+</details>
 
 <details open>
 <summary><strong>v6.55 — protected shortcut permissions and universal launcher icon updates</strong></summary>
