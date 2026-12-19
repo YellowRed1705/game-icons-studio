@@ -352,6 +352,22 @@ function Get-WebAppHtml {
     padding:18px 24px; text-align:center; min-width:120px; }
   .stat .n { font-size:1.9rem; font-weight:700; }
   .stat .l { color:var(--muted); font-size:.82rem; margin-top:4px; }
+  .stat.clickable { cursor:pointer; transition:transform .15s ease,border-color .15s ease,background .15s ease; }
+  .stat.clickable:hover, .stat.clickable:focus-visible { border-color:var(--bad); background:rgba(248,113,113,.09); transform:translateY(-2px); outline:2px solid var(--bad); outline-offset:2px; }
+  .gis-modal { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(3,7,18,.76); backdrop-filter:blur(10px); }
+  .gis-modal.hidden { display:none !important; }
+  .gis-modal-panel { width:min(860px,96vw); max-height:86vh; overflow:auto; padding:22px; border:1px solid var(--line); border-radius:18px; background:var(--panel); box-shadow:0 24px 80px rgba(0,0,0,.48); }
+  .gis-modal-panel h2 { margin:0 0 7px; }
+  .gis-modal-sub { color:var(--muted); font-size:.88rem; margin:0 0 16px; }
+  .gis-failure-list { display:flex; flex-direction:column; gap:10px; margin:12px 0 18px; }
+  .gis-failure-card { padding:13px 15px; border:1px solid var(--line); border-left:3px solid var(--bad); border-radius:12px; background:var(--panel2); text-align:left; }
+  .gis-failure-name { font-weight:700; font-size:.98rem; margin-bottom:4px; }
+  .gis-failure-meta { color:var(--muted); font-size:.76rem; overflow-wrap:anywhere; margin:3px 0; }
+  .gis-failure-message { margin:9px 0; font-size:.9rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .gis-failure-advice { padding:9px 11px; border-radius:9px; background:rgba(56,189,248,.08); color:var(--text); font-size:.84rem; white-space:pre-wrap; }
+  .gis-failure-stack { margin-top:8px; color:var(--muted); font-size:.72rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
+  .gis-update-notes { white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto; padding:12px; border-radius:10px; background:var(--panel2); color:var(--text); font-size:.84rem; line-height:1.5; }
+  .gis-update-status { padding:10px 12px; border-radius:10px; background:var(--panel2); color:var(--text); font-size:.88rem; margin:12px 0; }
   #detailGrid .rev-tile {
     content-visibility:auto; contain-intrinsic-size:160px;
   }
@@ -708,6 +724,7 @@ function Get-WebAppHtml {
       <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
       <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
       <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
+      <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.56</span></button>
     </div>
     <div class="kbd-hint"><b>&larr; &rarr;</b> move &nbsp; <b>Enter</b> select &nbsp; <b>F</b> fullscreen</div>
   </div>
@@ -1004,6 +1021,33 @@ function Get-WebAppHtml {
     </div>
     <div class="btn-row">
       <button class="ghost" data-nav onclick="goHome()">Back to home</button>
+    </div>
+  </div>
+  <div class="gis-modal hidden" id="failureModal" role="dialog" aria-modal="true" aria-labelledby="failureModalTitle">
+    <div class="gis-modal-panel">
+      <h2 id="failureModalTitle">Why did these items fail?</h2>
+      <p class="gis-modal-sub" id="failureModalSub">Each item includes its launcher type, exact error and a recommended next step.</p>
+      <div id="failureList" class="gis-failure-list"></div>
+      <div class="gis-modal-sub" id="failureLogPath"></div>
+      <div class="btn-row">
+        <button class="ghost" onclick="copyFailureDiagnostics()">Copy diagnostic report</button>
+        <button class="ghost" onclick="openFailureLog()">Open detailed log</button>
+        <button class="big-btn btn-good" onclick="closeFailureDiagnostics()">Close</button>
+      </div>
+    </div>
+  </div>
+  <div class="gis-modal hidden" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="gis-modal-panel">
+      <h2 id="updateModalTitle">Game Icons Studio updates</h2>
+      <p class="gis-modal-sub">Check the latest public GitHub release and update the application without manually downloading a ZIP.</p>
+      <div class="gis-update-status" id="updateStatus">Ready to check GitHub.</div>
+      <div class="gis-update-notes hidden" id="updateNotes"></div>
+      <div class="btn-row" id="updateModalActions">
+        <button class="ghost" onclick="checkForUpdates()">Check again</button>
+        <button class="ghost" onclick="openLatestRelease()">Open GitHub release</button>
+        <button class="big-btn btn-good" id="installUpdateBtn" onclick="installLatestUpdate()" style="display:none;">Update &amp; restart</button>
+        <button class="ghost" onclick="closeUpdateModal()">Close</button>
+      </div>
     </div>
   </div>
   <!-- CUSTOM ICON STUDIO: works for both games and regular application shortcuts -->
@@ -3840,6 +3884,15 @@ function renderReport(r){
   stats.forEach(function(s){
     var d = document.createElement('div'); d.className='stat';
     d.innerHTML = '<div class="n" style="color:'+s[2]+'">'+s[1]+'</div><div class="l">'+s[0]+'</div>';
+    if (s[3] === 'failed' && Number(s[1]) > 0){
+      d.classList.add('clickable');
+      d.setAttribute('role','button');
+      d.setAttribute('tabindex','0');
+      d.setAttribute('title','Click to see why each item failed');
+      d.setAttribute('aria-label','Failed: '+s[1]+'. Show failure details.');
+      d.addEventListener('click',function(){ showFailureDiagnostics(r); });
+      d.addEventListener('keydown',function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); showFailureDiagnostics(r); } });
+    }
     g.appendChild(d);
   });
   show('step-report'); setNavFocus('reportBtns', 0);
