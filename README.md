@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.57
+# Game Icons Studio v6.58
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,22 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.57
+## What's new in v6.30–v6.58
+
+<details open>
+<summary><strong>v6.58 — reliable administrator results and self-update recovery</strong></summary>
+
+- Fixes the elevated-result contract: every protected shortcut now receives its own flat, path-matched result instead of being hidden inside a nested PowerShell array. Real worker errors remain visible in the report.
+- Applies the same flat result handling to Undo / Restore, so protected shortcuts can be restored and verified correctly.
+- Fixes the self-updater's root calculation. Main.ps1's data directory is no longer mistaken for the application installation directory; updates are applied beside the top-level launcher, not inside a second data folder.
+- Detects the duplicate data\data layout created by the v6.57 updater. On first launch from the correct top-level installation, it safely merges missing icons, cache files, logs, backups and known settings into data.
+- When a settings JSON file in the nested copy is newer, the previous canonical file is backed up under data/UpdateBackups before the newer settings are copied. The old nested source is never deleted.
+- Fixes updater logs and runtime backups so they are stored under the application's data/Logs and data/UpdateBackups folders.
+- Adds Windows regressions for flat elevation results, protected-icon mapping, nested install-root detection, user-data merge and settings backup/retention.
+
+**One-time v6.57 recovery:** because the v6.57 in-app updater itself placed files under data\data, do not use that old in-app updater to install v6.58. Close the app, extract the v6.58 Upgrade ZIP into the top-level application folder containing Game Icons Studio.bat, overwrite runtime files, and start that top-level launcher. v6.58 will merge the old nested user data automatically.
+
+</details>
 
 <details open>
 <summary><strong>v6.57 — Unicode-safe shortcuts and reliable administrator retries</strong></summary>
