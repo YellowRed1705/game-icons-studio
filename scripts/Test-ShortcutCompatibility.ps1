@@ -374,7 +374,7 @@ try {
         [PSCustomObject]@{ Action='CreateLink'; Path=$workerCreatedLink; IcoPath=$icoPath2; TargetPath=$unicodeTarget; Arguments=$unicodeArguments; WorkingDirectory=$unicodeFolder },
         [PSCustomObject]@{ Action='UpdateLink'; Path=(Join-Path $unicodeFolder 'Missing Δ.lnk'); IcoPath=$icoPath }
     )
-    [System.IO.File]::WriteAllText($workerPayload,(ConvertTo-Json -InputObject @($workerOperations) -Depth 6 -Compress),(New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($workerPayload,(ConvertTo-Json -InputObject $workerOperations -Depth 6 -Compress),(New-Object System.Text.UTF8Encoding($false)))
     $workerPath = Join-Path $PSScriptRoot '..\data\src\ShortcutElevatedWorker.ps1'
     $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) { $windowsPowerShell = (Get-Command powershell.exe -ErrorAction Stop).Source }
