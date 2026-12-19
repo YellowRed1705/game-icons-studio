@@ -169,9 +169,10 @@ function Invoke-ElevatedShortcutFileOperations {
             $action=[string]$op.Action
             $path=[System.IO.Path]::GetFullPath([string]$op.Path)
             $ico=[System.IO.Path]::GetFullPath([string]$op.IcoPath)
-            if($action -notin @('CreateLink','UrlIcon')){throw "Unsupported elevated file operation: $action"}
+            if($action -notin @('UpdateLink','CreateLink','UrlIcon')){throw "Unsupported elevated file operation: $action"}
             if(-not (Test-ValidIcoFile -Path $ico)){throw "Icon file is missing or invalid: $ico"}
-            if($action -eq 'CreateLink' -and [System.IO.Path]::GetExtension($path) -ine '.lnk'){throw "Generated shortcut must end in .lnk: $path"}
+            if($action -in @('UpdateLink','CreateLink') -and [System.IO.Path]::GetExtension($path) -ine '.lnk'){throw "Shell Link operation must end in .lnk: $path"}
+            if($action -eq 'UpdateLink' -and -not (Test-Path -LiteralPath $path -PathType Leaf)){throw "Shell Link not found: $path"}
             if($action -eq 'UrlIcon' -and [System.IO.Path]::GetExtension($path) -notin @('.url','.website')){throw "Internet Shortcut must end in .url: $path"}
             if($action -eq 'UrlIcon' -and -not (Test-Path -LiteralPath $path -PathType Leaf)){throw "Internet Shortcut not found: $path"}
             [PSCustomObject]@{Action=$action;Path=$path;IcoPath=$ico;TargetPath=[string]$op.TargetPath;Arguments=[string]$op.Arguments;WorkingDirectory=[string]$op.WorkingDirectory}
@@ -198,7 +199,7 @@ try {
  foreach($op in @(ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($payloadPath)))){
   $path=[string]$op.Path; $ok=$false; $err=''; $created=$false
   try {
-   if([string]$op.Action -eq 'CreateLink'){
+   if([string]$op.Action -in @('UpdateLink','CreateLink')){
     $exists=Test-Path -LiteralPath $path -PathType Leaf
     $link=$wsh.CreateShortcut($path)
     if($exists){
