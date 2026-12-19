@@ -63,7 +63,11 @@ if ($webServerText -notmatch 'OnlyNewPaths\.ContainsKey' -or
     throw 'Only-new filtering must cover .lnk, .url, EXE, script and ROM targets.'
 }
 $shortcutToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1') -Raw
-foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','New-Object -ComObject WScript.Shell','FinalReleaseComObject','Windows did not persist the new icon location','function Test-ShortcutAccessDeniedException','function Invoke-ElevatedShortcutIconUpdates','-Verb RunAs','ACCESS_DENIED:')) {
+$iconBackupText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\IconBackup.ps1') -Raw
+foreach ($token in @('$elevatedRestoreQueue = New-Object System.Collections.Generic.List[object]','Invoke-ElevatedShortcutIconUpdates -Updates $restoreUpdates','Test-ShortcutAccessDeniedException -Exception $_.Exception')) {
+    if (-not $iconBackupText.Contains($token)) { throw "Protected shortcut Undo/Restore elevation is missing: $token" }
+}
+foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','New-Object -ComObject WScript.Shell','FinalReleaseComObject','Windows did not persist the new icon location','function Test-ShortcutAccessDeniedException','function Invoke-ElevatedShortcutIconUpdates','ExpectedIconPath = $expectedIconPath','-Verb RunAs','ACCESS_DENIED:')) {
     if (-not $shortcutToolsText.Contains($token)) { throw "Reliable shortcut icon writing is missing: $token" }
 }
 
