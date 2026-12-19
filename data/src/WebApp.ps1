@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.61</title>
+<title>Game Icons Studio v6.62</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -104,6 +104,11 @@ function Get-WebAppHtml {
     border-radius:10px; padding:8px 13px; font-size:.85rem; cursor:pointer;
   }
   .iconbtn:hover, .ghost:hover, .theme-btn:hover { border-color:var(--accent); }
+  .update-check-btn { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+  .update-check-icon { width:16px; height:16px; flex:0 0 auto; }
+  .update-version-label { color:var(--muted); font-size:.72rem; padding-left:6px; border-left:1px solid var(--line); }
+  .update-available-badge { padding:2px 6px; border:1px solid rgba(34,197,94,.35); border-radius:999px; background:rgba(34,197,94,.14); color:#86efac; font-size:.62rem; font-weight:800; letter-spacing:.04em; }
+  .update-check-btn:disabled { opacity:.68; cursor:wait; }
   .view-toggle { display:flex; gap:8px; justify-content:center; margin-bottom:4px; }
   .vt-btn { padding:6px 14px; font-size:.85rem; }
   .vt-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -656,6 +661,12 @@ function Get-WebAppHtml {
     <button type="button" class="lang-option" data-lang="tr" onclick="toggleLang()" title="Türkçe"><svg class="lang-flag" viewBox="0 0 60 30" role="img" aria-label="Turkish flag"><rect width="60" height="30" fill="#E30A17"/><circle cx="25" cy="15" r="8" fill="#fff"/><circle cx="28" cy="15" r="6.4" fill="#E30A17"/><path fill="#fff" d="M39 9.8l1.5 3.7 4 .2-3.1 2.4 1.1 3.8-3.5-2.1-3.4 2.1 1.1-3.8-3.1-2.4 4-.2z"/></svg><span>TR</span></button>
     <button type="button" class="lang-option" data-lang="ar" onclick="toggleLang()" title="العربية"><svg class="lang-flag" viewBox="0 0 60 30" role="img" aria-label="Saudi Arabian flag"><rect width="60" height="30" rx="2" fill="#006C35"/><text x="30" y="12.2" text-anchor="middle" direction="rtl" font-family="Tahoma,Arial,sans-serif" font-size="5.1" font-weight="700" fill="#fff">لا إله إلا الله محمد رسول الله</text><path d="M14 19h31" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M44.5 17.8l2 1.2-2 1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AR</span></button>
   </div>
+  <button type="button" class="iconbtn update-check-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version" aria-label="Check for updates">
+    <svg class="update-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 7.5A8 8 0 0 1 19 7l1 5"/><path d="M4 12l1 5a8 8 0 0 0 13.5 0"/></svg>
+    <span id="updateHomeLabel">Check for updates</span>
+    <span class="update-version-label" id="updateVersionLabel">v6.62</span>
+    <span class="update-available-badge hidden" id="updateAvailableBadge" aria-live="polite">NEW</span>
+  </button>
   <button class="iconbtn" id="homeBtn" onclick="goHome()" title="Home">&#8962; Home</button>
   <button class="iconbtn" id="aboutBtn" onclick="showAbout()" title="What is GIS?">&#10067; What is GIS</button>
   <button class="iconbtn" id="summaryBtn" onclick="returnToSummary()" title="Back to your results summary" style="display:none;">&#8617; Summary</button>
@@ -811,7 +822,6 @@ function Get-WebAppHtml {
             <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
             <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
             <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
-            <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.61</span></button>
           </div>
         </div>
       </div>
@@ -2105,7 +2115,16 @@ function applyLang() {
   var startOver = document.querySelector('#reviewBtns .g-bad');
   if(startOver) startOver.textContent = t.btnStartOver;
 
-  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.61</span>';
+  var updateHome = el('updateHomeBtn');
+  if(updateHome){
+    var updateLabel = el('updateHomeLabel');
+    var updateBadge = el('updateAvailableBadge');
+    var updateText = currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates');
+    if(updateLabel) updateLabel.textContent = updateText;
+    updateHome.title = currentLang === 'tr' ? 'GitHub üzerinde yeni sürüm olup olmadığını denetle' : (currentLang === 'ar' ? 'التحقق من وجود إصدار جديد على GitHub' : 'Check GitHub for a newer version');
+    updateHome.setAttribute('aria-label',updateText);
+    if(updateBadge) updateBadge.textContent = currentLang === 'tr' ? 'YENİ' : (currentLang === 'ar' ? 'جديد' : 'NEW');
+  }
   var repH2 = document.querySelector('#step-report h2'); if(repH2) repH2.textContent = t.reportTitle;
   var repSub = document.querySelector('#step-report .sub'); if(repSub) repSub.textContent = t.reportSub;
   var repBtns = document.querySelectorAll('#reportBtns button');
@@ -4061,7 +4080,14 @@ function openFailureLog(){
   }).catch(function(e){ alert(e.message || 'Could not open the diagnostic log.'); });
 }
 
-var gisUpdateState = { latest:null, currentVersion:'6.61' };
+var gisUpdateState = { latest:null, currentVersion:'6.62' };
+var gisUpdateCheckInProgress = false;
+function setUpdateAvailableIndicator(isAvailable){
+  var badge = $('updateAvailableBadge');
+  var button = $('updateHomeBtn');
+  if(badge) badge.classList.toggle('hidden',!isAvailable);
+  if(button) button.setAttribute('data-update-available',isAvailable ? 'true' : 'false');
+}
 function setUpdateStatus(message,isError){
   var node = $('updateStatus');
   if (node){ node.textContent = message; node.style.borderLeft = isError ? '3px solid var(--bad)' : '3px solid var(--accent2)'; }
@@ -4073,6 +4099,11 @@ function closeUpdateModal(){
   var modal = $('updateModal'); if (modal) modal.classList.add('hidden');
 }
 function checkForUpdates(){
+  if(gisUpdateCheckInProgress){ openUpdateModal(); return; }
+  gisUpdateCheckInProgress = true;
+  var checkButton = $('updateHomeBtn');
+  if(checkButton){ checkButton.disabled = true; checkButton.setAttribute('aria-busy','true'); }
+  setUpdateAvailableIndicator(false);
   openUpdateModal();
   setUpdateStatus('Connecting to GitHub and checking the latest published release…',false);
   $('installUpdateBtn').style.display = 'none';
@@ -4081,9 +4112,10 @@ function checkForUpdates(){
   api('/api/update-check',{}).then(function(r){
     if (!r || !r.ok) { setUpdateStatus((r && r.error) || 'GitHub update check failed.',true); return; }
     gisUpdateState.latest = r;
-    gisUpdateState.currentVersion = r.currentVersion || '6.61';
+    gisUpdateState.currentVersion = r.currentVersion || '6.62';
     if ($('updateVersionLabel')) $('updateVersionLabel').textContent = 'v' + gisUpdateState.currentVersion;
     if (r.updateAvailable){
+      setUpdateAvailableIndicator(true);
       setUpdateStatus('Update available: v' + r.latestVersion + ' (currently v' + r.currentVersion + ').',false);
       $('installUpdateBtn').style.display = '';
       $('updateNotes').textContent = r.releaseNotes || 'No release notes were provided.';
@@ -4093,7 +4125,12 @@ function checkForUpdates(){
       $('updateNotes').textContent = r.releaseNotes || '';
       if (r.releaseNotes) $('updateNotes').classList.remove('hidden');
     }
-  }).catch(function(e){ setUpdateStatus((e && e.message) || 'Could not reach GitHub.',true); });
+  }).catch(function(e){
+    setUpdateStatus((e && e.message) || 'Could not reach GitHub.',true);
+  }).then(function(){
+    gisUpdateCheckInProgress = false;
+    if(checkButton){ checkButton.disabled = false; checkButton.removeAttribute('aria-busy'); }
+  });
 }
 function openLatestRelease(){
   var url = (gisUpdateState.latest && gisUpdateState.latest.releaseUrl) || 'https://github.com/YellowRed1705/game-icons-studio/releases/latest';
