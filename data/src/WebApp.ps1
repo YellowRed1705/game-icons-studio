@@ -2006,6 +2006,7 @@ function applyLang() {
   var startOver = document.querySelector('#reviewBtns .g-bad');
   if(startOver) startOver.textContent = t.btnStartOver;
 
+  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.56</span>';
   var repH2 = document.querySelector('#step-report h2'); if(repH2) repH2.textContent = t.reportTitle;
   var repSub = document.querySelector('#step-report .sub'); if(repSub) repSub.textContent = t.reportSub;
   var repBtns = document.querySelectorAll('#reportBtns button');
