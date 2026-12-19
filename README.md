@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.56
+# Game Icons Studio v6.57
 
 ### From generic icons to a game shelf.
 
@@ -58,10 +58,10 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.56
+## What's new in v6.30–v6.57
 
 <details open>
-<summary><strong>v6.56 — native launcher shortcuts, failure diagnostics and in-app updates</strong></summary>
+<summary><strong>v6.57 — native launcher shortcuts, failure diagnostics and in-app updates</strong></summary>
 
 - Keeps ordinary GOG Galaxy, Steam, Epic Games, Ubisoft Connect, EA, Battle.net and standalone desktop shortcuts as Windows Shell Links (.lnk). Only the icon location is changed; the original target, arguments, working directory and other launch metadata are preserved.
 - Handles native Internet Shortcuts (.url and .website) in place by changing IconFile and IconIndex. The launcher URL and registered protocol handler are retained.
