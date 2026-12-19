@@ -8,6 +8,7 @@
 - The elevated helper changes only IconLocation, then reads the shortcut back and verifies its launch target, arguments, working directory, description, hotkey, window style and icon location.
 - Read-only file attributes are temporarily cleared when required and restored afterwards.
 - Cancelling UAC or failing the elevated write is reported per shortcut; it does not silently mark the item as updated.
+- Undo / Restore uses the same one-time elevated batch when protected shortcuts need their previous icon locations restored.
 - Does not change file ownership, ACLs, installed game files or launcher configuration.
 
 ## Launcher compatibility
