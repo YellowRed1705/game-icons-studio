@@ -86,7 +86,7 @@ function Set-InternetShortcutIconFile {
     for ($i=$start+1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[[^\]]+\]\s*$') { $end=$i; break } }
     $out = New-Object 'System.Collections.Generic.List[string]'
     for ($i=0; $i -lt $start; $i++) { $out.Add([string]$lines[$i]) }
-    $out.Add([string]$lines[$start]); $out.Add('IconFile="' + $fullIco + '"'); $out.Add('IconIndex=0')
+    $out.Add([string]$lines[$start]); $out.Add('IconFile=' + $fullIco); $out.Add('IconIndex=0')
     for ($i=$start+1; $i -lt $end; $i++) { if ($lines[$i] -notmatch '^\s*(IconFile|IconIndex)\s*=') { $out.Add([string]$lines[$i]) } }
     for ($i=$end; $i -lt $lines.Count; $i++) { $out.Add([string]$lines[$i]) }
     $newBody = [string]::Join($newline,$out.ToArray())
@@ -238,7 +238,7 @@ try {
     for($i=$start+1;$i -lt $lines.Count;$i++){if($lines[$i] -match '^\s*\[[^\]]+\]\s*$'){$end=$i;break}}
     $out=New-Object 'System.Collections.Generic.List[string]'
     for($i=0;$i -lt $start;$i++){$out.Add([string]$lines[$i])}
-    $out.Add([string]$lines[$start]);$out.Add('IconFile="'+[string]$op.IcoPath+'"');$out.Add('IconIndex=0')
+    $out.Add([string]$lines[$start]);$out.Add('IconFile='+[string]$op.IcoPath);$out.Add('IconIndex=0')
     for($i=$start+1;$i -lt $end;$i++){if($lines[$i] -notmatch '^\s*(IconFile|IconIndex)\s*='){$out.Add([string]$lines[$i])}}
     for($i=$end;$i -lt $lines.Count;$i++){$out.Add([string]$lines[$i])}
     $newBody=[string]::Join($nl,$out.ToArray());$content=$enc.GetBytes($newBody)
