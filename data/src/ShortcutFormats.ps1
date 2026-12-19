@@ -162,6 +162,25 @@ function Save-GisFailureDiagnostics {
     return $path
 }
 
+function ConvertFrom-GisElevatedShortcutResultJson {
+    <#
+        Parses the helper's result file into a flat sequence of per-path result
+        objects. Returning the array normally is important: callers use @()
+        and Where-Object to match each result by its shortcut path.
+    #>
+    param([Parameter(Mandatory)][string]$Json)
+    $results = @(ConvertFrom-Json -InputObject $Json)
+    if ($results.Count -eq 0) {
+        throw 'The elevated shortcut worker returned an empty result set.'
+    }
+    # Be defensive when an older PowerShell serializer wrapped the result array
+    # in one extra array layer.
+    if ($results.Count -eq 1 -and $results[0] -is [System.Array]) {
+        $results = @($results[0])
+    }
+    return $results
+}
+
 function Invoke-ElevatedShortcutFileOperations {
     <#
         Runs one shared, Unicode-safe worker for protected .lnk/.url operations.
@@ -262,9 +281,12 @@ function Invoke-ElevatedShortcutFileOperations {
             throw "The elevated worker exited without a result file (exit code $($process.ExitCode)). Worker='$workerPath'."
         }
         $resultText = [System.IO.File]::ReadAllText($resultPath,[System.Text.Encoding]::UTF8)
-        $results = @(ConvertFrom-Json -InputObject $resultText)
-        if ($results.Count -eq 0) { throw "The elevated worker returned an empty result set (exit code $($process.ExitCode))." }
-        return ,$results
+        try {
+            $results = @(ConvertFrom-GisElevatedShortcutResultJson -Json $resultText)
+        } catch {
+            throw "The elevated worker returned an invalid result set (exit code $($process.ExitCode)): $($_.Exception.Message)"
+        }
+        return $results
     } finally {
         try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
