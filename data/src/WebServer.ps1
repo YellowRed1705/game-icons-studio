@@ -2168,24 +2168,6 @@ function Open-FolderLargeIcons {
         }
     }
 }
-) {
-            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = 'A valid numeric update version is required.' })
-            return
-        }
-        try {
-            $update = Start-GisSelfUpdate -Root $Session.Root -RequestedVersion $requestedVersion
-            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe $update)
-            if ($update.ok) {
-                Write-Log "Self-update to v$($update.latestVersion) was prepared. Closing the app so the installer can replace runtime files." 'INFO' $true
-                $Session.Running = $false
-            }
-        } catch {
-            Write-Log "Self-update failed: $($_.Exception.Message)" 'ERROR' $true
-            Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $false; error = $_.Exception.Message })
-        }
-        return
-    }
-
     if ($path -eq '/api/quit' -and $method -eq 'POST') {
         Send-HttpResponse -Context $Context -Body (ConvertTo-JsonSafe @{ ok = $true })
         $Session.Running = $false
