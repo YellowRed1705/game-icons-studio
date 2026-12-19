@@ -256,7 +256,7 @@ function Invoke-ElevatedShortcutFileOperations {
         $workerPath = Join-Path $tempFolder 'ShortcutElevatedWorker.ps1'
         $payloadPath = Join-Path $tempFolder 'operations.json'
         $resultPath = Join-Path $tempFolder 'results.json'
-        $json = ConvertTo-Json -InputObject @($payload) -Depth 7 -Compress
+        $json = ConvertTo-Json -InputObject $payload -Depth 7 -Compress
         [System.IO.File]::WriteAllText($payloadPath,$json,(New-Object System.Text.UTF8Encoding($false)))
 
         $engine = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
