@@ -39,7 +39,7 @@ function Get-Shortcuts {
     param([Parameter(Mandatory)][string]$Folder)
     $results = New-Object System.Collections.Generic.List[object]
     $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Extension -in @('.lnk','.url') })
+        Where-Object { $_.Extension -in @('.lnk','.url','.website') })
     $wsh = Get-WshShell
     foreach ($file in $files) {
         try {
@@ -793,49 +793,32 @@ function Test-SupportedLauncherUri {
 
 function Get-InternetShortcuts {
     <#
-        Recursively reads Windows Internet Shortcuts using literal folder paths.
-        Supports Steam, Epic, Ubisoft, Battle.net, EA, Xbox and other registered
-        application URI protocols. The discovery operation is read-only.
+        Recursively reads native Internet Shortcuts. The parser verifies the
+        [InternetShortcut] section and preserves the original launcher URI.
     #>
     param([Parameter(Mandatory)][string]$Folder)
-
     $found = New-Object System.Collections.Generic.List[object]
     if ([string]::IsNullOrWhiteSpace($Folder) -or -not (Test-Path -LiteralPath $Folder -PathType Container)) { return $found }
-    $files = @()
-    try {
-        $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Extension -ieq '.url' })
-    } catch { return $found }
-
+    $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -in @('.url','.website') })
     foreach ($file in $files) {
         try {
-            $url = ''
-            $iconFile = ''
-            $iconIndex = 0
-            foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
-                if ($line -match '^\s*URL\s*=\s*(.*?)\s*$') { $url = $Matches[1].Trim() }
-                elseif ($line -match '^\s*IconFile\s*=\s*(.*?)\s*$') { $iconFile = [Environment]::ExpandEnvironmentVariables($Matches[1].Trim().Trim('"')) }
-                elseif ($line -match '^\s*IconIndex\s*=\s*(-?\d+)') { $iconIndex = [int]$Matches[1] }
-            }
-            if (Test-SupportedLauncherUri -Url $url) {
-                $found.Add([PSCustomObject]@{
-                    Path = $file.FullName
-                    Name = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
-                    Url = $url
-                    IconFile = $iconFile
-                    IconIndex = $iconIndex
-                    Scheme = ([Uri]$url).Scheme.ToLowerInvariant()
-                })
-            } elseif (-not [string]::IsNullOrWhiteSpace($url)) {
-                Write-Log "Unsupported or unregistered launcher protocol in '$($file.FullName)': $url" 'WARN'
-            }
+            $info = Get-InternetShortcutInfo -Path $file.FullName
+            if (-not (Test-SupportedLauncherUri -Url $info.Url)) { continue }
+            $found.Add([PSCustomObject]@{
+                Path = $info.Path
+                Name = $info.Name
+                Url = [string]$info.Url
+                IconFile = [string]$info.IconFile
+                IconIndex = [int]$info.IconIndex
+                Scheme = [string]$info.Scheme
+            })
         } catch {
-            Write-Log "Could not read .url shortcut: $($file.FullName) ($($_.Exception.Message))" 'WARN'
+            Write-Log "Could not read Internet Shortcut '$($file.FullName)': $($_.Exception.Message)" 'WARN'
         }
     }
     return $found
 }
-
 function Convert-InternetShortcut {
     <#
         Converts a .url launcher into a standard, verified .lnk that delegates
