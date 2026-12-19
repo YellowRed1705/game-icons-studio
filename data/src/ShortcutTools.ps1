@@ -140,9 +140,9 @@ function Test-CurrentProcessIsAdministrator {
 
 function Invoke-ElevatedShortcutIconUpdates {
     <#
-        Applies a batch of already-backed-up .lnk icon changes in one elevated
-        Windows PowerShell process. The parent app stays unelevated. The helper
-        changes only IconLocation and verifies every launch field afterwards.
+        Applies a batch of existing .lnk icon changes in one elevated Windows
+        PowerShell process. It accepts either a new ICO path or an exact prior
+        IconLocation string for Undo/Restore. The parent app stays unelevated.
     #>
     param([Parameter(Mandatory)][object[]]$Updates)
 
@@ -235,6 +235,7 @@ try {
                 [int]$verify.WindowStyle -ne $originalWindowStyle) {
                 throw "Shortcut launch settings changed unexpectedly: $shortcutPath"
             }
+
             $persistedIcon = [string]$verify.IconLocation
             if (-not [string]::IsNullOrWhiteSpace([string]$update.ExpectedIconPath)) {
                 $persistedPath = $persistedIcon
@@ -251,6 +252,7 @@ try {
             } elseif ($persistedIcon -cne [string]$update.IconLocation) {
                 throw "Windows did not restore the previous icon location. Expected '$([string]$update.IconLocation)', received '$persistedIcon'."
             }
+
             $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $true; Error = '' })
         } catch {
             $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $false; Error = $_.Exception.Message })
@@ -310,139 +312,6 @@ exit 0
         try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
 }
-) {
-                    $persistedPath = [string]$matches['path']
-                } elseif ($persistedIcon -match '^(?<path>.*),-?\d+
-            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $true; Error = '' })
-        } catch {
-            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $false; Error = $_.Exception.Message })
-        } finally {
-            foreach ($comObject in @($verify,$link)) {
-                if ($null -ne $comObject) {
-                    try {
-                        if ([System.Runtime.InteropServices.Marshal]::IsComObject($comObject)) {
-                            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
-                        }
-                    } catch { }
-                }
-            }
-            if ($wasReadOnly -and $null -ne $attributes -and
-                (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
-                try { [System.IO.File]::SetAttributes($shortcutPath,$attributes) } catch { }
-            }
-        }
-    }
-} catch {
-    $results.Add([PSCustomObject]@{ ShortcutPath = ''; Success = $false; Error = $_.Exception.Message })
-} finally {
-    if ($null -ne $wsh -and [System.Runtime.InteropServices.Marshal]::IsComObject($wsh)) {
-        try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($wsh) } catch { }
-    }
-}
-$resultJson = ConvertTo-Json -InputObject @($results.ToArray()) -Depth 5 -Compress
-[System.IO.File]::WriteAllText($resultPath,$resultJson,(New-Object System.Text.UTF8Encoding($false)))
-if (@($results | Where-Object { -not $_.Success }).Count -gt 0) { exit 2 }
-exit 0
-'@
-        $childScript = $childScript.Replace('__GIS_PAYLOAD_PATH__',$payloadLiteral).Replace('__GIS_RESULT_PATH__',$resultLiteral)
-        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
-        $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) {
-            $command = Get-Command powershell.exe -ErrorAction Stop
-            $windowsPowerShell = $command.Source
-        }
-        $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $encoded
-        Write-Log "Requesting one administrator approval to update $($payload.Count) protected shortcut(s)." 'WARN' $true
-        $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
-
-        if (-not (Test-Path -LiteralPath $resultPath -PathType Leaf)) {
-            if ($process.ExitCode -eq 1223) {
-                throw 'Administrator approval was cancelled. No protected shortcuts were changed.'
-            }
-            throw "The elevated shortcut helper did not return a result (exit code $($process.ExitCode))."
-        }
-        $resultJson = [System.IO.File]::ReadAllText($resultPath)
-        return ,@(ConvertFrom-Json -InputObject $resultJson)
-    } catch {
-        if ($_.Exception.Message -match '(?i)(cancel|denied|0x80070005|elevation)') {
-            throw "Administrator approval was not completed. Protected shortcuts were left unchanged. $($_.Exception.Message)"
-        }
-        throw "Elevated shortcut update failed. $($_.Exception.Message)"
-    } finally {
-        try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
-    }
-}
-) {
-                    $persistedPath = ([string]$matches['path']).Trim('"')
-                } else {
-                    $persistedPath = $persistedIcon.Trim('"')
-                }
-                if ($persistedPath -ine [string]$update.ExpectedIconPath) {
-                    throw "Windows did not persist the new icon location. Expected '$([string]$update.ExpectedIconPath)', received '$persistedIcon'."
-                }
-            } elseif ($persistedIcon -cne [string]$update.IconLocation) {
-                throw "Windows did not restore the previous icon location. Expected '$([string]$update.IconLocation)', received '$persistedIcon'."
-            }
-            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $true; Error = '' })
-        } catch {
-            $results.Add([PSCustomObject]@{ ShortcutPath = $shortcutPath; Success = $false; Error = $_.Exception.Message })
-        } finally {
-            foreach ($comObject in @($verify,$link)) {
-                if ($null -ne $comObject) {
-                    try {
-                        if ([System.Runtime.InteropServices.Marshal]::IsComObject($comObject)) {
-                            [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
-                        }
-                    } catch { }
-                }
-            }
-            if ($wasReadOnly -and $null -ne $attributes -and
-                (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
-                try { [System.IO.File]::SetAttributes($shortcutPath,$attributes) } catch { }
-            }
-        }
-    }
-} catch {
-    $results.Add([PSCustomObject]@{ ShortcutPath = ''; Success = $false; Error = $_.Exception.Message })
-} finally {
-    if ($null -ne $wsh -and [System.Runtime.InteropServices.Marshal]::IsComObject($wsh)) {
-        try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($wsh) } catch { }
-    }
-}
-$resultJson = ConvertTo-Json -InputObject @($results.ToArray()) -Depth 5 -Compress
-[System.IO.File]::WriteAllText($resultPath,$resultJson,(New-Object System.Text.UTF8Encoding($false)))
-if (@($results | Where-Object { -not $_.Success }).Count -gt 0) { exit 2 }
-exit 0
-'@
-        $childScript = $childScript.Replace('__GIS_PAYLOAD_PATH__',$payloadLiteral).Replace('__GIS_RESULT_PATH__',$resultLiteral)
-        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
-        $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) {
-            $command = Get-Command powershell.exe -ErrorAction Stop
-            $windowsPowerShell = $command.Source
-        }
-        $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $encoded
-        Write-Log "Requesting one administrator approval to update $($payload.Count) protected shortcut(s)." 'WARN' $true
-        $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
-
-        if (-not (Test-Path -LiteralPath $resultPath -PathType Leaf)) {
-            if ($process.ExitCode -eq 1223) {
-                throw 'Administrator approval was cancelled. No protected shortcuts were changed.'
-            }
-            throw "The elevated shortcut helper did not return a result (exit code $($process.ExitCode))."
-        }
-        $resultJson = [System.IO.File]::ReadAllText($resultPath)
-        return ,@(ConvertFrom-Json -InputObject $resultJson)
-    } catch {
-        if ($_.Exception.Message -match '(?i)(cancel|denied|0x80070005|elevation)') {
-            throw "Administrator approval was not completed. Protected shortcuts were left unchanged. $($_.Exception.Message)"
-        }
-        throw "Elevated shortcut update failed. $($_.Exception.Message)"
-    } finally {
-        try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
-    }
-}
-
 function Set-ShortcutIcon {
     <#
         Changes only IconLocation and verifies the persisted value.
