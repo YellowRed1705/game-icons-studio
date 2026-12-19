@@ -157,7 +157,7 @@ $homeSection = $homeSectionMatch.Groups[1].Value
 $showHomeMatch = [regex]::Match($webAppText,'(?s)function showHome\(\)\s*\{(.*?)\n\}')
 if (-not $showHomeMatch.Success) { throw 'The Home startup function could not be isolated for regression checks.' }
 $showHomeBody = $showHomeMatch.Groups[1].Value
-if (-not $showHomeBody.Contains("$('moreToolsMenu')") -or $showHomeBody -match '\bel\s*\(') {
+if (-not $showHomeBody.Contains('$(''moreToolsMenu'')') -or $showHomeBody -match '\bel\s*\(') {
     throw 'showHome must use the global DOM helper ($), not applyLang()''s local el() helper.'
 }
 $checkKeyMatch = [regex]::Match($webAppText,'(?s)function checkKey\(\)\s*\{(.*?)\n\}\s*\nfunction openUrl')
