@@ -87,7 +87,9 @@ try {
     } catch {
         $installError = $_.Exception.Message
         Write-UpdateLog "Update copy failed; rolling back: $installError" 'ERROR'
-        foreach ($operation in @($operations | Where-Object { $_.Applied } | Select-Object -Reverse)) {
+        $appliedOperations = @($operations | Where-Object { $_.Applied })
+        for ($rollbackIndex = $appliedOperations.Count - 1; $rollbackIndex -ge 0; $rollbackIndex--) {
+            $operation = $appliedOperations[$rollbackIndex]
             try {
                 if ($operation.Existed -and (Test-Path -LiteralPath $operation.Backup -PathType Leaf)) {
                     Copy-Item -LiteralPath $operation.Backup -Destination $operation.Destination -Force -ErrorAction Stop
