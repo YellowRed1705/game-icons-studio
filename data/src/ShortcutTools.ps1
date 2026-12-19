@@ -37,33 +37,56 @@ function Get-WshShell {
 
 function Get-Shortcuts {
     <#
-        Recursively scans a folder for .lnk files and extracts:
-        name, target executable, current icon, working directory, arguments.
+        Recursively scans Windows Shell Links (.lnk) and native Internet
+        Shortcuts (.url). Storefront-specific commands remain opaque; icon
+        updates never rewrite launch targets or command-line arguments.
     #>
     param([Parameter(Mandatory)][string]$Folder)
 
     $results = New-Object System.Collections.Generic.List[object]
     $files = @()
     try {
-        $files = Get-ChildItem -Path $Folder -Filter '*.lnk' -Recurse -File -ErrorAction SilentlyContinue
+        $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in @('.lnk','.url') })
     } catch {
         Write-Log "Failed to enumerate folder '$Folder': $($_.Exception.Message)" 'ERROR'
         return $results
     }
 
     $wsh = Get-WshShell
-
     foreach ($file in $files) {
         try {
+            if ($file.Extension -ieq '.url') {
+                $internet = Get-InternetShortcutInfo -Path $file.FullName
+                if (-not (Test-SupportedLauncherUri -Url $internet.Url)) {
+                    Write-Log "Unsupported or unregistered URL protocol skipped: $($file.FullName) -> $($internet.Url)" 'WARN'
+                    continue
+                }
+                $results.Add([PSCustomObject]@{
+                    Path = $internet.Path
+                    Name = $internet.Name
+                    Target = [string]$internet.Url
+                    Arguments = ''
+                    WorkingDirectory = [System.IO.Path]::GetDirectoryName($internet.Path)
+                    IconLocation = if ([string]::IsNullOrWhiteSpace($internet.IconFile)) { '' } else { '"' + [string]$internet.IconFile + '",' + [int]$internet.IconIndex }
+                    InternetUrl = [string]$internet.Url
+                    IsInternetShortcut = $true
+                    NormalizedName = $null
+                    Status = 'Pending'
+                    Detail = 'Native Internet Shortcut. The original URL and launcher protocol will be preserved.'
+                })
+                continue
+            }
+
             $lnk = $wsh.CreateShortcut($file.FullName)
             $results.Add([PSCustomObject]@{
                 Path             = $file.FullName
                 Name             = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
-                Target           = $lnk.TargetPath
-                Arguments        = $lnk.Arguments
-                WorkingDirectory = $lnk.WorkingDirectory
-                IconLocation     = $lnk.IconLocation
-                NormalizedName   = $null   # filled later
+                Target           = [string]$lnk.TargetPath
+                Arguments        = [string]$lnk.Arguments
+                WorkingDirectory = [string]$lnk.WorkingDirectory
+                IconLocation     = [string]$lnk.IconLocation
+                NormalizedName   = $null
                 Status           = 'Pending'
                 Detail           = ''
             })
@@ -78,13 +101,12 @@ function Get-Shortcuts {
                 IconLocation     = ''
                 NormalizedName   = $null
                 Status           = 'Failed'
-                Detail           = 'Unreadable shortcut'
+                Detail           = "Unreadable shortcut: $($_.Exception.Message)"
             })
         }
     }
     return $results
 }
-
 function Test-ValidIcoFile {
     param([Parameter(Mandatory)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
