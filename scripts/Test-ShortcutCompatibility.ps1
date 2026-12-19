@@ -94,7 +94,7 @@ foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)'
 foreach ($token in @('IShellLinkW','IPersistFileW','000214F9-0000-0000-C000-000000000046','SetIconLocation','persist.Load','persist.Save','StringBuilder','LPWStr')) {
     if (-not $nativeShellLinksText.Contains($token)) { throw "Native Unicode Shell Link support is missing: $token" }
 }
-foreach ($token in @('UpdateLink','CreateLink','RestoreLink','UrlIcon','Get-NativeShellLinkInfo','Set-NativeShellLinkIcon','Error = $errorText')) {
+foreach ($token in @('UpdateLink','CreateLink','RestoreLink','UrlIcon','Get-NativeShellLinkInfo','Set-NativeShellLinkIcon','Error=$errorText')) {
     if (-not $elevatedWorkerText.Contains($token)) { throw "Unicode elevated shortcut worker is missing: $token" }
 }
 if ($mainRuntimeText.IndexOf("NativeShellLinks.ps1") -lt 0 -or
