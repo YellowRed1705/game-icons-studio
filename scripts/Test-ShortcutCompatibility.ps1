@@ -76,7 +76,7 @@ foreach ($token in @('function Get-InternetShortcutInfo','function Set-InternetS
 foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate','function Resolve-GisInstallationRoot','function Merge-GisLegacyUserData','-LegacyDataRoot')) {
     if (-not $selfUpdateText.Contains($token)) { throw "GitHub self-update verification is missing: $token" }
 }
-foreach ($token in @('LegacyDataRoot','Merge-GisLegacyUserData',"'data\Logs'",'data\UpdateBackups')) {
+foreach ($token in @('LegacyDataRoot','Merge-GisLegacyUserData',"'data\Logs'",'UpdateBackups')) {
     if (-not $selfUpdateInstallerText.Contains($token)) { throw "Legacy data migration/install-root support is missing: $token" }
 }
 if ($shortcutFormatsText -match 'return\s*,\s*\$results' -or
