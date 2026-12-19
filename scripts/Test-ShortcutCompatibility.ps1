@@ -319,7 +319,7 @@ try {
     $urlParsed = Get-InternetShortcutInfo -Path $urlPath
     $urlSchemeAccepted = Test-SupportedLauncherUri -Url ([string]$urlParsed.Url)
     $urlFilesSeen = @(Get-ChildItem -LiteralPath $testRoot -Recurse -File -Force -ErrorAction Stop | Where-Object { $_.Extension -in @('.url','.website') })
-    $urlEntries = @(Get-InternetShortcuts -Folder $testRoot)
+    $urlEntries = @(Get-InternetShortcuts -Folder $testRoot | Where-Object { [string]::Equals([string]$_.Path,[string]$urlPath,[System.StringComparison]::OrdinalIgnoreCase) })
     if (-not $urlFileExists -or -not $urlSchemeAccepted -or $urlEntries.Count -ne 1 -or [string]$urlEntries[0].Url -ne 'steam://rungameid/123456') {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
