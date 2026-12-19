@@ -61,16 +61,17 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 ## What's new in v6.30–v6.57
 
 <details open>
-<summary><strong>v6.57 — native launcher shortcuts, failure diagnostics and in-app updates</strong></summary>
+<summary><strong>v6.57 — Unicode-safe shortcuts and reliable administrator retries</strong></summary>
 
-- Keeps ordinary GOG Galaxy, Steam, Epic Games, Ubisoft Connect, EA, Battle.net and standalone desktop shortcuts as Windows Shell Links (.lnk). Only the icon location is changed; the original target, arguments, working directory and other launch metadata are preserved.
+- Uses the native Unicode IShellLinkW API to read, create and update Windows `.lnk` files. Non-ASCII shortcut paths and filenames (Turkish, Greek, Cyrillic, CJK, etc.) are handled without changing the launch target, arguments, working directory or other metadata.
 - Handles native Internet Shortcuts (.url and .website) in place by changing IconFile and IconIndex. The launcher URL and registered protocol handler are retained.
 - Supports standard EXE, BAT, CMD, PowerShell script, ClickOnce (.appref-ms) and common game/ROM file associations by creating a companion Windows shortcut where required.
-- Retries only protected shortcut operations that Windows explicitly denies. Existing links, Internet Shortcuts and generated companion links are collected into one administrator-approved batch; the whole application is not elevated.
+- Retries only protected shortcut operations that Windows explicitly denies. Existing links, Internet Shortcuts and generated companion links use one shared administrator worker that returns the exact result and error for every file.
 - Makes the Failed summary tile clickable. Each failed item includes its launcher/link type, path, failed stage, exact exception message, HRESULT, target/arguments, technical stack trace and a suggested next step.
 - Saves structured JSON failure reports under Logs and provides Copy diagnostic report / Open detailed log actions.
 - Adds Check for updates on the Home screen. It checks the latest stable GitHub Release, verifies the ZIP size and SHA-256 digest, validates archive paths, stages the update and uses a separate installer with backups/rollback. Administrator approval is requested only if the installation folder is protected.
-- Extends Undo / Restore so native Internet Shortcut files can be restored from the original backup.
+- Uses the same Unicode-safe API for Undo / Restore and Explorer icon repair, including shortcuts whose previous icon reference was empty or pointed inside a DLL/EXE.
+- Adds Windows regression coverage for a `Δ` filename, a Turkish-character folder, GOG `runGame` arguments, per-item elevated-worker results and failure details.
 
 </details>
 
