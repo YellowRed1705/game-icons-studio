@@ -311,6 +311,7 @@ function Restore-IconBackupTransaction {
 
     $restored = 0
     $failures = New-Object System.Collections.Generic.List[string]
+    $elevatedRestoreQueue = New-Object System.Collections.Generic.List[object]
     foreach ($entry in @($manifest.Items)) {
         try {
             # Restore each original file (including prior managed ICO files) first.
@@ -325,8 +326,26 @@ function Restore-IconBackupTransaction {
                     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Shortcut no longer exists: $path" }
                     $wsh = Get-WshShell
                     $lnk = $wsh.CreateShortcut($path)
-                    $lnk.IconLocation = [string]$entry.PreviousIconLocation
-                    $lnk.Save()
+                    try {
+                        $lnk.IconLocation = [string]$entry.PreviousIconLocation
+                        $lnk.Save()
+                    } catch {
+                        if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
+                            -not (Test-CurrentProcessIsAdministrator)) {
+                            $elevatedRestoreQueue.Add([PSCustomObject]@{
+                                ShortcutPath = $path
+                                IconLocation = [string]$entry.PreviousIconLocation
+                                Name = [string]$entry.Name
+                            })
+                            Write-Log "Restore needs administrator access; queued for the one-time batch prompt: $path" 'WARN' $true
+                        } else {
+                            throw
+                        }
+                    } finally {
+                        if ($null -ne $lnk -and [System.Runtime.InteropServices.Marshal]::IsComObject($lnk)) {
+                            try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($lnk) } catch { }
+                        }
+                    }
                 }
             } elseif ([string]$entry.Type -eq 'folder') {
                 $path = [string]$entry.TargetPath
@@ -339,6 +358,43 @@ function Restore-IconBackupTransaction {
         } catch {
             $failures.Add("$([string]$entry.Name): $($_.Exception.Message)")
             Write-Log "Restore failed for '$([string]$entry.Name)': $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
+    if ($elevatedRestoreQueue.Count -gt 0) {
+        try {
+            $restoreUpdates = @(
+                foreach ($queued in $elevatedRestoreQueue) {
+                    [PSCustomObject]@{
+                        ShortcutPath = [string]$queued.ShortcutPath
+                        IconLocation = [string]$queued.IconLocation
+                    }
+                }
+            )
+            $restoreResults = @(Invoke-ElevatedShortcutIconUpdates -Updates $restoreUpdates)
+            foreach ($queued in $elevatedRestoreQueue) {
+                $result = $restoreResults | Where-Object {
+                    [string]::Equals([string]$_.ShortcutPath,[string]$queued.ShortcutPath,[System.StringComparison]::OrdinalIgnoreCase)
+                } | Select-Object -First 1
+                if ($null -eq $result -or -not [bool]$result.Success) {
+                    $restored--
+                    $message = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
+                        [string]$result.Error
+                    } else {
+                        'The elevated restore helper did not return a verified result.'
+                    }
+                    $failures.Add("$([string]$queued.Name): $message")
+                    Write-Log "Elevated restore failed for '$([string]$queued.Name)': $message" 'ERROR' $true
+                } else {
+                    Write-Log "Restored shortcut icon with administrator approval: $([string]$queued.Name)" 'OK' $true
+                }
+            }
+        } catch {
+            foreach ($queued in $elevatedRestoreQueue) {
+                $restored--
+                $failures.Add("$([string]$queued.Name): $($_.Exception.Message)")
+            }
+            Write-Log "The elevated Restore batch did not complete: $($_.Exception.Message)" 'ERROR' $true
         }
     }
 
