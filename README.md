@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.59
+# Game Icons Studio v6.60
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,18 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.59
+## What's new in v6.30–v6.60
+
+<details open>
+<summary><strong>v6.60 — a cleaner, focused home screen</strong></summary>
+
+- Rebuilds the Home screen around the two most-used workflows: **Game Library Folder** and **Specific Shortcuts**.
+- Moves the other six workflows into a single expandable **More tools** panel, closed by default.
+- Groups Quick re-apply, Undo Last Change, History, Undo / Restore and Check for updates inside the same panel.
+- Keeps every existing workflow available, with EN / TR / AR labels, responsive layouts and keyboard access.
+- Makes the primary cards larger and clearer while reducing the visual weight of secondary actions.
+
+</details>
 
 <details open>
 <summary><strong>v6.59 — verified, self-replacing updates</strong></summary>
@@ -379,7 +390,7 @@ These release notes are an addition to the original introduction above. The logo
 
 </details>
 
-See the complete [CHANGELOG-v6.50.md](CHANGELOG-v6.50.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
+See the complete [CHANGELOG-v6.60.md](CHANGELOG-v6.60.md) and download the current version from [GitHub Releases](https://github.com/YellowRed1705/game-icons-studio/releases/latest).
 
 ## Requirements
 

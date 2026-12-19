@@ -1,0 +1,14 @@
+Game Icons Studio v6.60 — Upgrade Instructions
+
+Normal in-app update from v6.59
+1. Open Game Icons Studio from its normal top-level shortcut or Game Icons Studio.bat.
+2. On Home, open More tools and select Check for updates.
+3. When v6.60 is found, select Install update.
+4. The application closes, installs the verified update, and restarts.
+5. Confirm the application shows v6.60 after it restarts.
+
+The Home screen now focuses on Game Library Folder and Specific Shortcuts. All other workflows, history, restore tools and update controls are available under More tools.
+
+No manual ZIP extraction, copying, or replacement of runtime files is required.
+
+User libraries, icons, settings, caches and restore points are preserved by the upgrade overlay.
