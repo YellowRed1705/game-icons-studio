@@ -406,7 +406,13 @@ function Restore-IconBackupTransaction {
         # earlier successful restore timestamp if this is a later retry.
         $manifest.RestoredAt = $previousRestoredAt
     }
-    $manifest.RestoreResult = [ordered]@{ RestoredCount = $restored; FailedCount = $failures.Count }
+    $restoreResult = [ordered]@{ RestoredCount = $restored; FailedCount = $failures.Count }
+    if ($manifest.PSObject.Properties.Name -contains 'RestoreResult') {
+        $manifest.RestoreResult = $restoreResult
+    } else {
+        # v6.54 and earlier restore-point manifests do not carry this field.
+        Add-Member -InputObject $manifest -MemberType NoteProperty -Name RestoreResult -Value $restoreResult
+    }
     try { Save-IconBackupManifest -TransactionFolder $transactionFolder -Manifest $manifest } catch { }
     if ($restored -gt 0) { try { Update-ExplorerIcons } catch { } }
 
