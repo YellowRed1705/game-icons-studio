@@ -1,5 +1,5 @@
 # ============================================================
-#  Main.ps1 - Game Icons Studio (v6.61)
+#  Main.ps1 - Game Icons Studio (v6.62)
 #  Menu: Full Auto | Smart Auto | Manual | Selected Files Only
 #        Revision | Manual Search | Rebuild | Cache
 # ============================================================
@@ -17,7 +17,7 @@ $ScriptDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($ScriptDir)) { $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Root = Split-Path -Parent $ScriptDir
 if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
-$script:GisVersion = '6.61'
+$script:GisVersion = '6.62'
 
 # ---- Load modules (from the src folder) ----
 . (Join-Path $ScriptDir 'Logger.ps1')
@@ -52,7 +52,7 @@ if ((Test-Path -LiteralPath $legacyNestedLauncher -PathType Leaf) -and
     try {
         $migrationResult = Merge-GisLegacyUserData -LegacyDataRoot $legacyNestedDataRoot -DestinationDataRoot $Root
         $migrationRecord = [ordered]@{
-            AppVersion = '6.61'
+            AppVersion = '6.62'
             MigratedAt = (Get-Date).ToString('o')
             Source = [string]$migrationResult.Source
             Destination = [string]$migrationResult.Destination
@@ -74,7 +74,7 @@ if ((Test-Path -LiteralPath $legacyNestedLauncher -PathType Leaf) -and
 function Show-Banner {
     Write-Host ''
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
-    Write-Host '   GAME ICONS STUDIO  v6.61' -ForegroundColor Cyan
+    Write-Host '   GAME ICONS STUDIO  v6.62' -ForegroundColor Cyan
     Write-Host '   Game and app icons, with safe restore history.' -ForegroundColor Gray
     Write-Host '   Find game covers and app icons. Modernize your shortcuts.' -ForegroundColor DarkGray
     Write-Host '  ============================================================' -ForegroundColor DarkCyan

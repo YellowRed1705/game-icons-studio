@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.61
+# Game Icons Studio v6.62
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,18 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.61
+## What's new in v6.30–v6.62
+
+<details open>
+<summary><strong>v6.62 — updates in the top bar</strong></summary>
+
+- Moves **Check for updates** from Home → More tools into the application header, where it stays accessible from every screen.
+- Adds a refresh icon and a **NEW** indicator after a newer stable GitHub release is detected.
+- Shows the available version and release notes in the update window, with the verified install-and-restart action.
+- Prevents duplicate simultaneous update checks and restores the button after both successful and failed requests.
+- Keeps the existing SHA-256 verification, archive validation, backup, rollback and restart safeguards.
+
+</details>
 
 <details open>
 <summary><strong>v6.61 — fix API-key startup handoff</strong></summary>
