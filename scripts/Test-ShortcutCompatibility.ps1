@@ -514,12 +514,12 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.57'
-    if ((Compare-GisVersions -Left '6.57' -Right '6.56') -le 0 -or
-        (Compare-GisVersions -Left '6.57' -Right '6.57') -ne 0) {
+    $script:GisVersion = '6.58'
+    if ((Compare-GisVersions -Left '6.58' -Right '6.57') -le 0 -or
+        (Compare-GisVersions -Left '6.58' -Right '6.58') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.57') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.58') { throw 'The self-updater did not read the current runtime version.' }
 
     $diagnosticItem = [PSCustomObject]@{
         Path = (Join-Path $testRoot 'GOG Game.lnk')
