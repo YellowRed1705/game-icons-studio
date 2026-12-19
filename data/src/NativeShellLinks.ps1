@@ -131,38 +131,40 @@ namespace GIS
         public static NativeShellLinkInfo SetIcon(string path, string iconPath, int iconIndex)
         {
             object rcw = null;
+            NativeShellLinkInfo before;
             try
             {
                 rcw = new ShellLinkComObject();
                 var link = (IShellLinkW)rcw;
                 var persist = (IPersistFileW)rcw;
                 Check(persist.Load(path, StgmReadWrite), "IPersistFile.Load(STGM_READWRITE)", path);
-                var before = ReadFrom(link, path);
-                Check(link.SetIconLocation(iconPath, iconIndex), "IShellLinkW.SetIconLocation", path);
+                before = ReadFrom(link, path);
+                Check(link.SetIconLocation(iconPath ?? String.Empty, iconIndex), "IShellLinkW.SetIconLocation", path);
                 Check(persist.Save(path, true), "IPersistFile.Save", path);
-
-                var after = ReadFrom(link, path);
-                if (!String.Equals(before.Target, after.Target, StringComparison.Ordinal) ||
-                    !String.Equals(before.Arguments, after.Arguments, StringComparison.Ordinal) ||
-                    !String.Equals(before.WorkingDirectory, after.WorkingDirectory, StringComparison.Ordinal) ||
-                    !String.Equals(before.Description, after.Description, StringComparison.Ordinal) ||
-                    before.Hotkey != after.Hotkey || before.WindowStyle != after.WindowStyle)
-                    throw new InvalidOperationException("Shortcut launch metadata changed while updating its icon: " + path);
-
-                if (!String.Equals(after.IconPath, iconPath, StringComparison.OrdinalIgnoreCase) ||
-                    after.IconIndex != iconIndex)
-                    throw new InvalidOperationException("Windows did not persist the requested icon path/index. Actual='" +
-                        after.IconPath + "', index=" + after.IconIndex + "; expected='" + iconPath + "', index=" + iconIndex + ".");
-
-                return after;
             }
             finally
             {
                 if (rcw != null && Marshal.IsComObject(rcw))
                     Marshal.FinalReleaseComObject(rcw);
             }
-        }
 
+            // Re-open from disk in a fresh Shell Link object. Do not trust the
+            // first COM object's in-memory state as proof that the file saved.
+            var after = Read(path);
+            if (!String.Equals(before.Target, after.Target, StringComparison.Ordinal) ||
+                !String.Equals(before.Arguments, after.Arguments, StringComparison.Ordinal) ||
+                !String.Equals(before.WorkingDirectory, after.WorkingDirectory, StringComparison.Ordinal) ||
+                !String.Equals(before.Description, after.Description, StringComparison.Ordinal) ||
+                before.Hotkey != after.Hotkey || before.WindowStyle != after.WindowStyle)
+                throw new InvalidOperationException("Shortcut launch metadata changed while updating its icon: " + path);
+
+            if (!String.Equals(after.IconPath, iconPath ?? String.Empty, StringComparison.OrdinalIgnoreCase) ||
+                after.IconIndex != iconIndex)
+                throw new InvalidOperationException("Windows did not persist the requested icon path/index. Actual='" +
+                    after.IconPath + "', index=" + after.IconIndex + "; expected='" + (iconPath ?? String.Empty) + "', index=" + iconIndex + ".");
+
+            return after;
+        }
         public static NativeShellLinkInfo Create(string shortcutPath, string target,
             string arguments, string workingDirectory, string iconPath, int iconIndex,
             string description, short hotkey, int windowStyle)
