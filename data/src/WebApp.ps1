@@ -1,5 +1,5 @@
 # ============================================================
-#  WebApp.ps1 (v6.60) - Game Icons Studio browser UI
+#  WebApp.ps1 (v6.61) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
 #  two primary home actions + expandable tools -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
@@ -30,7 +30,7 @@ function Get-WebAppHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Icons Studio v6.60</title>
+<title>Game Icons Studio v6.61</title>
 <link rel="icon" type="image/png" href="/assets/brand.png">
 <style>
   :root {
@@ -811,7 +811,7 @@ function Get-WebAppHtml {
             <button class="ghost tool-btn" onclick="undoLastIconChange()" title="Undo the most recent icon change">&#8617; Undo Last Change</button>
             <button class="ghost tool-btn" onclick="openHistory()" title="See what you changed and when">&#128340; History</button>
             <button class="ghost tool-btn" id="backupHomeBtn" onclick="openBackups()" title="Browse all restore points">&#8635; Undo / Restore</button>
-            <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.60</span></button>
+            <button class="ghost tool-btn" id="updateHomeBtn" onclick="checkForUpdates()" title="Check GitHub for a newer version">&#8635; Check for updates <span id="updateVersionLabel">v6.61</span></button>
           </div>
         </div>
       </div>
@@ -2105,7 +2105,7 @@ function applyLang() {
   var startOver = document.querySelector('#reviewBtns .g-bad');
   if(startOver) startOver.textContent = t.btnStartOver;
 
-  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.60</span>';
+  var updateHome = el('updateHomeBtn'); if(updateHome) updateHome.innerHTML = '↻ ' + (currentLang === 'tr' ? 'Güncellemeleri denetle' : (currentLang === 'ar' ? 'التحقق من التحديثات' : 'Check for updates')) + ' <span id="updateVersionLabel">v6.61</span>';
   var repH2 = document.querySelector('#step-report h2'); if(repH2) repH2.textContent = t.reportTitle;
   var repSub = document.querySelector('#step-report .sub'); if(repSub) repSub.textContent = t.reportSub;
   var repBtns = document.querySelectorAll('#reportBtns button');
@@ -2555,13 +2555,19 @@ function checkKey(){
   api('/api/save-key', { key: savedKey }).then(function(res){
     if (res && res.ok){
       $('keyMsg').textContent = '';
-      showHome();
+      try {
+        showHome();
+      } catch(error) {
+        console.error('Home initialization failed after the API key was validated:', error);
+        showKeySetup('Your API key was validated, but the Home screen could not be opened. Reload the app and try again.');
+      }
     } else {
       try { localStorage.removeItem('gis-sgdb-api-key'); } catch(e){}
       $('keyInput').value = '';
       showKeySetup((res && res.error) || statusText('invalidKey'));
     }
-  }).catch(function(){
+  }, function(){
+    // Keep network failures separate from errors raised by Home initialization.
     showKeySetup(statusText('localServerError'));
   });
 }
@@ -2619,7 +2625,7 @@ function showHome(){
   updateFolderScreenLabels();
   // If there is still no key, stay on the key screen.
   show('step-home');
-  var moreToolsMenu = el('moreToolsMenu');
+  var moreToolsMenu = $('moreToolsMenu');
   if (moreToolsMenu) moreToolsMenu.open = false;
   state.homeFocus = 0; focusHome();
 }
@@ -4055,7 +4061,7 @@ function openFailureLog(){
   }).catch(function(e){ alert(e.message || 'Could not open the diagnostic log.'); });
 }
 
-var gisUpdateState = { latest:null, currentVersion:'6.60' };
+var gisUpdateState = { latest:null, currentVersion:'6.61' };
 function setUpdateStatus(message,isError){
   var node = $('updateStatus');
   if (node){ node.textContent = message; node.style.borderLeft = isError ? '3px solid var(--bad)' : '3px solid var(--accent2)'; }
@@ -4075,7 +4081,7 @@ function checkForUpdates(){
   api('/api/update-check',{}).then(function(r){
     if (!r || !r.ok) { setUpdateStatus((r && r.error) || 'GitHub update check failed.',true); return; }
     gisUpdateState.latest = r;
-    gisUpdateState.currentVersion = r.currentVersion || '6.60';
+    gisUpdateState.currentVersion = r.currentVersion || '6.61';
     if ($('updateVersionLabel')) $('updateVersionLabel').textContent = 'v' + gisUpdateState.currentVersion;
     if (r.updateAvailable){
       setUpdateStatus('Update available: v' + r.latestVersion + ' (currently v' + r.currentVersion + ').',false);

@@ -154,6 +154,18 @@ if (-not $webAppText.Contains('onclick="toggleLang()"') -or
 $homeSectionMatch = [regex]::Match($webAppText,'(?s)<!-- HOME -->(.*?)<!-- HISTORY -->')
 if (-not $homeSectionMatch.Success) { throw 'The Home screen markup could not be isolated for regression checks.' }
 $homeSection = $homeSectionMatch.Groups[1].Value
+$showHomeMatch = [regex]::Match($webAppText,'(?s)function showHome\(\)\s*\{(.*?)\n\}')
+if (-not $showHomeMatch.Success) { throw 'The Home startup function could not be isolated for regression checks.' }
+$showHomeBody = $showHomeMatch.Groups[1].Value
+if (-not $showHomeBody.Contains('$(''moreToolsMenu'')') -or $showHomeBody -match '\bel\s*\(') {
+    throw 'showHome must use the global DOM helper ($), not applyLang()''s local el() helper.'
+}
+$checkKeyMatch = [regex]::Match($webAppText,'(?s)function checkKey\(\)\s*\{(.*?)\n\}\s*\nfunction openUrl')
+if (-not $checkKeyMatch.Success -or
+    -not $checkKeyMatch.Groups[1].Value.Contains('Home initialization failed after the API key was validated:') -or
+    -not $checkKeyMatch.Groups[1].Value.Contains('}, function(){')) {
+    throw 'API-key startup must distinguish local-server request failures from Home initialization errors.'
+}
 $primaryGridMatch = [regex]::Match($homeSection,'(?s)<div class="home-grid" id="homePrimaryGrid">(.*?)</div>\s*<details id="moreToolsMenu"')
 if (-not $primaryGridMatch.Success) { throw 'The two-card primary Home grid is missing.' }
 $primaryHomeIds = @([regex]::Matches($primaryGridMatch.Groups[1].Value,'data-home="(\d+)"') | ForEach-Object { $_.Groups[1].Value })
@@ -541,15 +553,15 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.60'
-    if ((Compare-GisVersions -Left '6.60' -Right '6.57') -le 0 -or
-        (Compare-GisVersions -Left '6.60' -Right '6.60') -ne 0) {
+    $script:GisVersion = '6.61'
+    if ((Compare-GisVersions -Left '6.61' -Right '6.57') -le 0 -or
+        (Compare-GisVersions -Left '6.61' -Right '6.61') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.60') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.61') { throw 'The self-updater did not read the current runtime version.' }
     $versionFixture = Join-Path $testRoot 'Main-version-fixture.ps1'
-    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.60''', (New-Object System.Text.UTF8Encoding($false)))
-    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.60') {
+    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.61''', (New-Object System.Text.UTF8Encoding($false)))
+    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.61') {
         throw 'The self-updater could not read the packaged Main.ps1 version.'
     }
     [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.58''', (New-Object System.Text.UTF8Encoding($false)))

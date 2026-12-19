@@ -8,7 +8,7 @@ function Get-GisCurrentVersion {
     if (-not [string]::IsNullOrWhiteSpace([string]$script:GisVersion)) {
         return [string]$script:GisVersion
     }
-    return '6.59'
+    return '6.61'
 }
 
 function Get-GisVersionFromMainFile {
