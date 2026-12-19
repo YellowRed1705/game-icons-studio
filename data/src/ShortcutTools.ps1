@@ -183,7 +183,7 @@ function Invoke-ElevatedShortcutIconUpdates {
             Error = if ($null -ne $result) { [string]$result.Error } else { 'The Unicode elevated worker returned no result for this shortcut.' }
         })
     }
-    return ,@($mapped.ToArray())
+    return $mapped.ToArray()
 }
 
 
