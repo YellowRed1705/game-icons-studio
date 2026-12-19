@@ -151,12 +151,33 @@ if (-not $webAppText.Contains('onclick="toggleLang()"') -or
     -not $webAppText.Contains('.lang-option:not(.active) { display:none !important; }')) {
     throw 'Language selection must use one visible flag button that cycles languages.'
 }
-foreach ($token in @('grid-template-columns:repeat(4,minmax(0,1fr))','height:clamp(124px,17vh,146px)','#step-home { padding:15px 22px; gap:9px; max-height:none; overflow:visible; }','-webkit-line-clamp:3')) {
-    if (-not $webAppText.Contains($token)) { throw "Compact, no-scroll home dashboard rule is missing: $token" }
+$homeSectionMatch = [regex]::Match($webAppText,'(?s)<!-- HOME -->(.*?)<!-- HISTORY -->')
+if (-not $homeSectionMatch.Success) { throw 'The Home screen markup could not be isolated for regression checks.' }
+$homeSection = $homeSectionMatch.Groups[1].Value
+$primaryGridMatch = [regex]::Match($homeSection,'(?s)<div class="home-grid" id="homePrimaryGrid">(.*?)</div>')
+if (-not $primaryGridMatch.Success) { throw 'The two-card primary Home grid is missing.' }
+$primaryHomeIds = @([regex]::Matches($primaryGridMatch.Groups[1].Value,'data-home="(\d+)"') | ForEach-Object { $_.Groups[1].Value })
+if ($primaryHomeIds.Count -ne 2 -or ($primaryHomeIds -join ',') -ne '0,3') {
+    throw "Home must show only Game Library Folder and Specific Shortcuts as primary actions. Found: $($primaryHomeIds -join ',')."
+}
+$moreToolsMatch = [regex]::Match($homeSection,'(?s)<details id="moreToolsMenu" class="more-tools-menu">(.*?)</details>')
+if (-not $moreToolsMatch.Success) { throw 'The expandable More tools menu is missing or not closed by default.' }
+$moreToolIds = @([regex]::Matches($moreToolsMatch.Groups[1].Value,'data-home="(\d+)"') | ForEach-Object { $_.Groups[1].Value })
+if ($moreToolIds.Count -ne 6 -or ($moreToolIds -join ',') -ne '1,2,4,5,6,7') {
+    throw "All six secondary workflows must remain inside More tools. Found: $($moreToolIds -join ',')."
+}
+foreach ($token in @('id="moreToolsLabel"','id="moreToolsDescription"','id="homeUtilitiesTitle"','id="updateHomeBtn"',"querySelectorAll('#homePrimaryGrid .home-btn')",'moreToolsMenu.contains(e.target)','grid-template-columns:repeat(2,minmax(0,1fr))','grid-template-columns:repeat(3,minmax(0,1fr))')) {
+    if (-not $webAppText.Contains($token)) { throw "Focused Home screen is missing required UI behavior: $token" }
+}
+foreach ($token in @('moreToolsLabel:','moreToolsDescription:','homeUtilitiesTitle:')) {
+    if ([regex]::Matches($webAppText,[regex]::Escape($token)).Count -lt 3) {
+        throw "More tools must be translated into EN / TR / AR: $token"
+    }
 }
 if (-not $webAppText.Contains('@media (max-width:780px)') -or
-    -not $webAppText.Contains('grid-template-columns:repeat(2,minmax(0,1fr))')) {
-    throw 'Compact home dashboard must remain responsive on small screens.'
+    -not $webAppText.Contains('@media (max-width:520px)') -or
+    -not $webAppText.Contains('grid-template-columns:1fr')) {
+    throw 'Focused Home screen must remain responsive on tablet and mobile widths.'
 }
 if (-not $webAppText.Contains("api('/api/custom-cover', { name: it.name, dataUrl: pngDataUrl })") -or
     -not $webAppText.Contains('gameName: chosenArtworkName + customSuffix')) {
@@ -520,15 +541,15 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.59'
-    if ((Compare-GisVersions -Left '6.59' -Right '6.57') -le 0 -or
-        (Compare-GisVersions -Left '6.59' -Right '6.59') -ne 0) {
+    $script:GisVersion = '6.60'
+    if ((Compare-GisVersions -Left '6.60' -Right '6.57') -le 0 -or
+        (Compare-GisVersions -Left '6.60' -Right '6.60') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.59') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.60') { throw 'The self-updater did not read the current runtime version.' }
     $versionFixture = Join-Path $testRoot 'Main-version-fixture.ps1'
-    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.59''', (New-Object System.Text.UTF8Encoding($false)))
-    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.59') {
+    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.60''', (New-Object System.Text.UTF8Encoding($false)))
+    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.60') {
         throw 'The self-updater could not read the packaged Main.ps1 version.'
     }
     [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.58''', (New-Object System.Text.UTF8Encoding($false)))
