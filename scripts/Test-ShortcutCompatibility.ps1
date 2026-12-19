@@ -353,6 +353,40 @@ try {
         throw 'A missing file must not be mistaken for an administrator-permission problem.'
     }
 
+    # Verify a standard existing .lnk restores its exact previous icon location.
+    $restoreLinkPath = Join-Path $testRoot 'Undo Existing Launcher.lnk'
+    $restoreLink = $shell.CreateShortcut($restoreLinkPath)
+    $restoreLink.TargetPath = $emulatorPath
+    $restoreLink.Arguments = '-profile "Original Save"'
+    $restoreLink.WorkingDirectory = $testRoot
+    $restoreLink.IconLocation = '"' + $icoPath + '",0'
+    $restoreLink.Save()
+    $restoreName = 'Undo Existing Launcher'
+    $restoreItem = [PSCustomObject]@{
+        Path = $restoreLinkPath
+        Name = $restoreName
+        NormalizedName = $restoreName
+        Status = 'Pending'
+        IsFolder = $false
+    }
+    $restoreResolutions = @{}
+    $restoreResolutions[$restoreName] = @{ Failed = $false; IcoPath = $icoPath }
+    $restoreTransaction = New-IconBackupTransaction -Root $testRoot -Shortcuts @($restoreItem) -Resolutions $restoreResolutions
+    if ($null -eq $restoreTransaction) { throw 'A restore point was not created for the existing shortcut.' }
+    Set-ShortcutIcon -ShortcutPath $restoreLinkPath -IcoPath $icoPath2
+    $restoreOutcome = Restore-IconBackupTransaction -Root $testRoot -Id $restoreTransaction.Id
+    if (-not $restoreOutcome.ok -or $restoreOutcome.restoredCount -ne 1) {
+        throw "Undo did not restore the existing shortcut icon: $($restoreOutcome.message)"
+    }
+    $restoredLink = $shell.CreateShortcut($restoreLinkPath)
+    if ((Get-ShortcutIconPathFromLocation -IconLocation ([string]$restoredLink.IconLocation)) -ine $icoPath) {
+        throw 'Undo did not restore the original IconLocation on the existing shortcut.'
+    }
+    if ([string]$restoredLink.Arguments -ne '-profile "Original Save"' -or
+        [string]$restoredLink.WorkingDirectory -ne $testRoot) {
+        throw 'Undo changed the original launcher command or working directory.'
+    }
+
     # Verify Undo restores an existing source file and removes a newly created link.
     $backupFolder = Join-Path $testRoot 'backup-transaction'
     New-Item -ItemType Directory -Path $backupFolder -Force | Out-Null
