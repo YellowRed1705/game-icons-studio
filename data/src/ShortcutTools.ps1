@@ -494,6 +494,71 @@ exit 0
         try { Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
 }
+function Get-GisFailureDiagnostic {
+    param(
+        [Parameter(Mandatory)]$Item,
+        [Parameter(Mandatory)][System.Exception]$Exception,
+        [string]$Stage = 'Icon update',
+        [string]$IcoPath = ''
+    )
+    $path = [string]$Item.Path
+    $target = [string]$Item.Target
+    $arguments = [string]$Item.Arguments
+    $url = if ($Item.PSObject.Properties.Name -contains 'InternetUrl') { [string]$Item.InternetUrl } else { '' }
+    $launcher = Get-ShortcutLauncherType -Path $path -Target $target -Arguments $arguments -Url $url
+    $hr = ''
+    try { $hr = '0x{0:X8}' -f [uint32]$Exception.HResult } catch { }
+    $message = [string]$Exception.Message
+    $advice = 'Check that the shortcut still exists, the destination folder is writable, and the selected ICO file is valid. The original launch command was not intentionally changed.'
+    if ((Test-ShortcutAccessDeniedException -Exception $Exception) -or $message -match '(?i)ACCESS_DENIED|access is denied|unauthorized') {
+        $advice = 'Windows denied permission to write this shortcut. Close its Properties dialog or launcher editor, then retry. For a protected folder, approve the single administrator request. Also check Windows Controlled Folder Access or antivirus protection.'
+    } elseif ($hr -eq '0x80070020' -or $message -match '(?i)sharing violation|being used by another process') {
+        $advice = 'Another process is holding this shortcut open. Close its Properties dialog, launcher manager or file-sync operation, then retry.'
+    } elseif ($message -match '(?i)icon file is missing|invalid ico') {
+        $advice = 'The generated ICO is missing or invalid. Rebuild the artwork/icon and try again.'
+    } elseif ($message -match '(?i)shortcut not found|path not found|cannot find the path') {
+        $advice = 'The shortcut or its parent folder moved or disappeared during the operation. Rescan the correct game folder.'
+    } elseif ($message -match '(?i)windows did not persist|iconfile was not persisted') {
+        $advice = 'Windows did not save the icon reference. Check file-system permissions and whether the link is a Shell Link (.lnk) or Internet Shortcut (.url). The detailed log includes the exact persisted value.'
+    } elseif ($message -match '(?i)internet shortcut|url entry|protocol') {
+        $advice = 'This launcher uses a URL/Internet Shortcut. Confirm that its registered URI protocol handler still exists in Windows and retry.'
+    }
+    [PSCustomObject]@{
+        Timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        Name = [string]$Item.Name
+        Path = $path
+        LauncherType = $launcher
+        Stage = $Stage
+        Target = $target
+        Arguments = $arguments
+        WorkingDirectory = [string]$Item.WorkingDirectory
+        IconPath = $IcoPath
+        ErrorType = $Exception.GetType().FullName
+        HResult = $hr
+        Message = $message
+        Advice = $advice
+        StackTrace = [string]$Exception.StackTrace
+    }
+}
+
+function Save-GisFailureDiagnostics {
+    param([Parameter(Mandatory)][string]$Root,[Parameter(Mandatory)][object[]]$Failures)
+    if ($Failures.Count -eq 0) { return '' }
+    $logDir = Join-Path $Root 'Logs'
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $path = Join-Path $logDir ("Failed-Operations-$stamp.json")
+    $payload = [ordered]@{
+        App = 'Game Icons Studio'
+        Version = '6.56'
+        CreatedAt = (Get-Date).ToString('o')
+        Failures = @($Failures)
+    }
+    [System.IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $payload -Depth 9),(New-Object System.Text.UTF8Encoding($true)))
+    Write-Log "Failure diagnostics saved: $path" 'ERROR' $true
+    return $path
+}
+
 function Set-ShortcutIcon {
     <#
         Changes only IconLocation and verifies the persisted value.
