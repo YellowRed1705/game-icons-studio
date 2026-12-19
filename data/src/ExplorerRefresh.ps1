@@ -144,13 +144,12 @@ function Repair-ShortcutIcons {
     try { $links = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ieq '.lnk' }) }
     catch { return @{ ok = $false; error = $_.Exception.Message; scanned = 0; repaired = 0; rebuilt = 0; unresolved = 0; failed = 0 } }
 
-    $wsh = Get-WshShell
     $repaired = 0; $rebuilt = 0; $alreadyValid = 0; $unresolved = 0; $failed = 0
     $allowedRaw = @('.png','.jpg','.jpeg','.bmp','.gif','.webp','.ico')
     foreach ($file in $links) {
         try {
-            $link = $wsh.CreateShortcut($file.FullName)
-            $iconLocation = [string]$link.IconLocation
+            $link = Get-NativeShellLinkInfo -Path $file.FullName
+            $iconLocation = [string]$link.IconPath + ',' + [string]$link.IconIndex
             $iconPath = ''
             if (-not [string]::IsNullOrWhiteSpace($iconLocation)) { $iconPath = ($iconLocation -replace ',\s*-?\d+\s*$','').Trim().Trim('"') }
             if (-not [string]::IsNullOrWhiteSpace($iconPath) -and (Test-ValidIcoFile -Path $iconPath)) { $alreadyValid++; continue }
@@ -184,10 +183,7 @@ function Repair-ShortcutIcons {
 
             if ([string]::IsNullOrWhiteSpace($resolvedIco)) { $unresolved++; continue }
             $resolvedIco = [System.IO.Path]::GetFullPath($resolvedIco)
-            $link.IconLocation = "$resolvedIco,0"
-            $link.Save()
-            $verify = $wsh.CreateShortcut($file.FullName)
-            if (([string]$verify.IconLocation -split ',')[0].Trim('"') -ine $resolvedIco) { throw 'Windows did not persist the repaired icon location.' }
+            $null = Set-NativeShellLinkIcon -Path $file.FullName -IconPath $resolvedIco -IconIndex 0
             $repaired++
         } catch { $failed++; Write-Log "Icon repair failed for '$($file.FullName)': $($_.Exception.Message)" 'WARN' }
     }
