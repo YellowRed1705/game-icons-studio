@@ -73,7 +73,7 @@ foreach ($token in @('function Get-InternetShortcutInfo','function Set-InternetS
 foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate')) {
     if (-not $selfUpdateText.Contains($token)) { throw "GitHub self-update verification is missing: $token" }
 }
-foreach ($token in @('UpdateBackups','rollback','Start-Process -FilePath $launcher')) {
+foreach ($token in @('UpdateBackups','rollback',"Start-Process -FilePath $commandProcessor")) {
     if (-not $selfUpdateInstallerText.Contains($token)) { throw "Transactional self-update installer is missing: $token" }
 }
 foreach ($token in @('function showFailureDiagnostics','function checkForUpdates','function installLatestUpdate','id="failureModal"','id="updateModal"','id="updateHomeBtn"')) {
@@ -213,6 +213,7 @@ function Get-SafeFileName {
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutFormats.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\IconBackup.ps1')
+. (Join-Path $PSScriptRoot '..\data\src\SelfUpdate.ps1')
 
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('GIS-Shortcut-Compatibility-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
@@ -305,6 +306,46 @@ try {
     if ($urlEntries.Count -ne 1 -or $urlEntries[0].Url -ne 'steam://rungameid/123456') {
         throw 'Internet Shortcut discovery did not return the expected Steam launcher URI.'
     }
+    $script:GisVersion = '6.56'
+    if ((Compare-GisVersions -Left '6.56' -Right '6.55') -le 0 -or
+        (Compare-GisVersions -Left '6.56' -Right '6.56') -ne 0) {
+        throw 'The self-update version comparison returned an incorrect result.'
+    }
+    if ((Get-GisCurrentVersion) -ne '6.56') { throw 'The self-updater did not read the current runtime version.' }
+
+    $diagnosticItem = [PSCustomObject]@{
+        Path = (Join-Path $testRoot 'GOG Game.lnk')
+        Name = 'GOG Game'
+        Target = 'C:\Program Files (x86)\GOG Galaxy\GalaxyClient.exe'
+        Arguments = '/command=runGame /gameId=12345 /path="F:\Games\A Game"'
+        WorkingDirectory = 'C:\Program Files (x86)\GOG Galaxy'
+        InternetUrl = ''
+    }
+    $diagnosticException = [System.UnauthorizedAccessException]::new('Access is denied.')
+    $diagnostic = Get-GisFailureDiagnostic -Item $diagnosticItem -Exception $diagnosticException -Stage 'Apply icon' -IcoPath $icoPath
+    if ($diagnostic.LauncherType -notmatch 'GOG Galaxy' -or
+        $diagnostic.Stage -ne 'Apply icon' -or
+        [string]::IsNullOrWhiteSpace([string]$diagnostic.HResult) -or
+        [string]$diagnostic.Message -ne 'Access is denied.') {
+        throw 'The failed-item diagnostic omitted launcher type, stage, HRESULT or the exact exception.'
+    }
+    $diagnosticLog = Save-GisFailureDiagnostics -Root $testRoot -Failures @($diagnostic)
+    if (-not (Test-Path -LiteralPath $diagnosticLog -PathType Leaf)) { throw 'The structured failure diagnostic JSON file was not created.' }
+    $diagnosticRoundTrip = Get-Content -LiteralPath $diagnosticLog -Raw | ConvertFrom-Json
+    if ($diagnosticRoundTrip.Failures.Count -ne 1 -or $diagnosticRoundTrip.Failures[0].LauncherType -notmatch 'GOG Galaxy') {
+        throw 'The failure diagnostic JSON did not preserve the per-item information.'
+    }
+
+    $websiteFolder = Join-Path $testRoot 'website-shortcuts'
+    New-Item -ItemType Directory -Path $websiteFolder -Force | Out-Null
+    $websitePath = Join-Path $websiteFolder 'Epic Game.website'
+    [System.IO.File]::WriteAllText($websitePath,("[InternetShortcut]" + [Environment]::NewLine + "URL=com.epicgames.launcher://apps/test?action=launch"))
+    $websiteInfo = Get-InternetShortcutInfo -Path $websitePath
+    if ($websiteInfo.Scheme -ne 'com.epicgames.launcher' -or
+        (Get-ShortcutLauncherType -Path $websitePath -Target $websiteInfo.Url -Arguments '' -Url $websiteInfo.Url) -notmatch 'Epic Games') {
+        throw 'The Epic Games .website launcher format was not recognized.'
+    }
+
     $urlInfoBefore = Get-InternetShortcutInfo -Path $urlPath
     if ($urlInfoBefore.Scheme -ne 'steam') { throw 'Steam .url scheme was not parsed correctly.' }
     $urlSelected = @(Get-ShortcutsFromPaths -Paths @($urlPath))
@@ -480,7 +521,7 @@ try {
     Restore-IconBackupFile -FileRecord $newRecord -TransactionFolder $backupFolder
     if (Test-Path -LiteralPath $newShortcut) { throw 'Undo did not remove a newly generated shortcut.' }
 
-    Write-Host 'Compatibility tests passed: native picker, EN/TR/AR UI, embedded-icon serialization, saved-pick defaults, manual single-item edit, path-based only-new inventory, GOG/Steam/Epic/standalone Shell Link preservation, native Steam .url icon update and Undo, generated file shortcuts, access-denied classification, GitHub updater guards, emulator detection and Undo.'
+    Write-Host 'Compatibility tests passed: native picker, EN/TR/AR UI, Shell Link metadata preservation, native Steam .url icon update and Undo, Epic .website parsing, GOG failure diagnostics, GitHub version checks, generated shortcuts, emulator detection and Undo.'
 }
 finally {
     try { if ($shell) { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null } } catch { }
