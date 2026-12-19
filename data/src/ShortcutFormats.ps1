@@ -156,7 +156,7 @@ function Save-GisFailureDiagnostics {
     if ($Failures.Count -eq 0) { return '' }
     $folder=Join-Path $Root 'Logs'; New-Item -ItemType Directory -Path $folder -Force | Out-Null
     $path=Join-Path $folder ('Failed-Operations-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'.json')
-    $data=[ordered]@{App='Game Icons Studio';Version='6.57';CreatedAt=(Get-Date).ToString('o');Failures=@($Failures)}
+    $data=[ordered]@{App='Game Icons Studio';Version='6.58';CreatedAt=(Get-Date).ToString('o');Failures=@($Failures)}
     [System.IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $data -Depth 9),(New-Object System.Text.UTF8Encoding($true)))
     Write-Log "Failure diagnostics saved: $path" 'ERROR' $true
     return $path
