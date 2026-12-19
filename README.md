@@ -68,6 +68,7 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - Tries normal user permissions first. If Windows explicitly denies access to an existing shortcut, the item is queued and the app requests one administrator approval for the protected shortcuts as a batch.
 - Does not elevate the whole application, request administrator rights for ordinary folders, or change permissions/ownership of shortcut files.
 - Verifies the icon location and launch settings after writing. If UAC is cancelled or an elevated write fails, the item is reported as failed and the original shortcut remains eligible for retry.
+- Undo / Restore uses the same one-time elevated batch when a protected shortcut needs its previous icon location restored.
 - Adds regression coverage for GOG Galaxy `runGame` arguments, Steam, Epic and standalone launch commands, plus access-denied classification.
 
 </details>
