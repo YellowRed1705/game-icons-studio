@@ -25,6 +25,7 @@ $script:GisVersion = '6.56'
 . (Join-Path $ScriptDir 'Settings.ps1')
 . (Join-Path $ScriptDir 'SelfUpdate.ps1')
 . (Join-Path $ScriptDir 'ShortcutTools.ps1')
+. (Join-Path $ScriptDir 'ShortcutFormats.ps1')
 . (Join-Path $ScriptDir 'SteamGridDB.ps1')
 . (Join-Path $ScriptDir 'IconTools.ps1')
 . (Join-Path $ScriptDir 'ExplorerRefresh.ps1')
@@ -888,6 +889,7 @@ function Invoke-ApplyPipeline {
             foreach ($queued in $elevationQueue) {
                 $queued.Item.Status = 'Failed'
                 $queued.Item.Detail = $_.Exception.Message
+                $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $_.Exception -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
             }
             Write-Log "The elevated shortcut batch did not complete: $($_.Exception.Message)" 'ERROR' $true
         }
