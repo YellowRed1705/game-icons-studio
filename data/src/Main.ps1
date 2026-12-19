@@ -24,6 +24,7 @@ $script:GisVersion = '6.56'
 . (Join-Path $ScriptDir 'UiTools.ps1')
 . (Join-Path $ScriptDir 'Settings.ps1')
 . (Join-Path $ScriptDir 'SelfUpdate.ps1')
+. (Join-Path $ScriptDir 'NativeShellLinks.ps1')
 . (Join-Path $ScriptDir 'ShortcutTools.ps1')
 . (Join-Path $ScriptDir 'ShortcutFormats.ps1')
 . (Join-Path $ScriptDir 'SteamGridDB.ps1')
