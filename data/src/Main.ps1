@@ -708,6 +708,7 @@ function Invoke-ApplyPipeline {
     $applyDone = 0
     $applyTotal = @($Shortcuts).Count
     $elevationQueue = New-Object System.Collections.Generic.List[object]
+    $fileElevationQueue = New-Object System.Collections.Generic.List[object]
     Send-ApplyProgress -Callback $ProgressCallback -Phase 'apply' -Current 0 -Total $applyTotal -Label 'Applying icons to shortcuts' -Status 'running'
     foreach ($s in $Shortcuts) {
         $applyDone++
@@ -716,9 +717,17 @@ function Invoke-ApplyPipeline {
         if ($s.Status -eq 'Failed') { continue }
 
         $r = $Resolutions[[string]$s.NormalizedName]
-        if ($null -eq $r -or $r.Failed) {
+        if ($null -eq $r) {
             $s.Status = 'Skipped'
-            $s.Detail = if ($r) { $r.Reason } else { 'Unresolved' }
+            $s.Detail = 'No artwork resolution was selected.'
+            continue
+        }
+        if ($r.Failed) {
+            $s.Status = 'Failed'
+            $s.Detail = if (-not [string]::IsNullOrWhiteSpace([string]$r.Reason)) { [string]$r.Reason } else { 'Artwork download or ICO generation failed.' }
+            $failureException = [System.InvalidOperationException]::new([string]$s.Detail)
+            $s | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $s -Exception $failureException -Stage 'Artwork download / ICO generation' -IcoPath ([string]$r.IcoPath)) -Force
+            Write-Log "Could not prepare an icon for '$($s.Name)': $($s.Detail)" 'ERROR' $true
             continue
         }
 
@@ -732,6 +741,8 @@ function Invoke-ApplyPipeline {
 
             if ($isFolder) {
                 Set-FolderCustomIcon -FolderPath $s.Path -IcoPath $r.IcoPath
+            } elseif ($s.PSObject.Properties.Name -contains 'IsInternetShortcut' -and [bool]$s.IsInternetShortcut) {
+                Set-InternetShortcutIcon -ShortcutPath ([string]$s.Path) -IcoPath ([string]$r.IcoPath)
             } elseif ($s.PSObject.Properties.Name -contains 'IsGeneratedFileShortcut' -and [bool]$s.IsGeneratedFileShortcut) {
                 $shortcutParams = @{
                     FilePath = [string]$s.SourcePath
@@ -769,9 +780,72 @@ function Invoke-ApplyPipeline {
             $isExistingShortcut = ([System.IO.Path]::GetExtension([string]$s.Path) -ieq '.lnk') -and
                 (-not $isFolder) -and
                 (-not ($s.PSObject.Properties.Name -contains 'IsGeneratedFileShortcut' -and [bool]$s.IsGeneratedFileShortcut))
-            if ($isExistingShortcut -and
-                (Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
-                -not (Test-CurrentProcessIsAdministrator)) {
+            $isInternetShortcut = ($s.PSObject.Properties.Name -contains 'IsInternetShortcut') -and [bool]$s.IsInternetShortcut
+            $isGeneratedFileShortcut = ($s.PSObject.Properties.Name -contains 'IsGeneratedFileShortcut') -and [bool]$s.IsGeneratedFileShortcut
+            if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
+                -not (Test-CurrentProcessIsAdministrator) -and
+                ($isExistingShortcut -or $isInternetShortcut -or $isGeneratedFileShortcut)) {
+                if ($isExistingShortcut) {
+                    $elevationQueue.Add([PSCustomObject]@{
+                        ShortcutPath = [string]$s.Path
+                        IcoPath = [string]$r.IcoPath
+                        Item = $s
+                    })
+                    $s.Status = 'Pending'
+                    $s.Detail = 'Waiting for one administrator approval to update this protected Shell Link.'
+                    Write-Log "Protected Shell Link queued for the administrator retry: $($s.Path)" 'WARN' $true
+                } else {
+                    if ($isInternetShortcut) {
+                        $operation = [PSCustomObject]@{
+                            Action = 'UrlIcon'
+                            Path = [string]$s.Path
+                            IcoPath = [string]$r.IcoPath
+                            Item = $s
+                        }
+                    } else {
+                        $sourcePath = [string]$s.SourcePath
+                        $targetPath = ''
+                        $arguments = ''
+                        $workingDirectory = [string]$s.LaunchWorkingDirectory
+                        if ($s.PSObject.Properties.Name -contains 'LaunchTargetPath' -and -not [string]::IsNullOrWhiteSpace([string]$s.LaunchTargetPath)) {
+                            $targetPath = [System.IO.Path]::GetFullPath([string]$s.LaunchTargetPath)
+                            $arguments = [string]$s.LaunchArguments
+                        } else {
+                            $extension = [System.IO.Path]::GetExtension($sourcePath).ToLowerInvariant()
+                            if ($extension -in @('.ps1','.psm1','.psd1')) {
+                                $engine = ''
+                                try { $engine = (Get-Command pwsh.exe -ErrorAction Stop).Source } catch { }
+                                if ([string]::IsNullOrWhiteSpace($engine)) {
+                                    try { $engine = (Get-Command powershell.exe -ErrorAction Stop).Source } catch { }
+                                }
+                                if ([string]::IsNullOrWhiteSpace($engine)) { throw 'PowerShell executable was not found for the generated shortcut.' }
+                                $targetPath = $engine
+                                $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $sourcePath + '"'
+                            } elseif ($extension -in @('.bat','.cmd')) {
+                                $targetPath = [string]$env:ComSpec
+                                if ([string]::IsNullOrWhiteSpace($targetPath)) { $targetPath = Join-Path $env:SystemRoot 'System32\cmd.exe' }
+                                $arguments = '/d /c ""' + $sourcePath + '""'
+                            } else {
+                                $targetPath = [System.IO.Path]::GetFullPath($sourcePath)
+                            }
+                        }
+                        if ([string]::IsNullOrWhiteSpace($workingDirectory)) { $workingDirectory = [System.IO.Path]::GetDirectoryName($sourcePath) }
+                        $operation = [PSCustomObject]@{
+                            Action = 'CreateLink'
+                            Path = [string]$s.Path
+                            IcoPath = [string]$r.IcoPath
+                            TargetPath = $targetPath
+                            Arguments = $arguments
+                            WorkingDirectory = $workingDirectory
+                            Item = $s
+                        }
+                    }
+                    $fileElevationQueue.Add($operation)
+                    $s.Status = 'Pending'
+                    $s.Detail = 'Waiting for one administrator approval for this protected shortcut file.'
+                    Write-Log "Protected shortcut file operation queued for the administrator retry: $($s.Path)" 'WARN' $true
+                }
+            } else {
                 $elevationQueue.Add([PSCustomObject]@{
                     ShortcutPath = [string]$s.Path
                     IcoPath = [string]$r.IcoPath
@@ -780,9 +854,9 @@ function Invoke-ApplyPipeline {
                 $s.Status = 'Pending'
                 $s.Detail = 'Waiting for one administrator approval to update this protected shortcut.'
                 Write-Log "Shortcut needs elevated write access; queued for the single batch permission prompt: $($s.Path)" 'WARN' $true
-            } else {
                 $s.Status = 'Failed'
                 $s.Detail = $_.Exception.Message
+                $s | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $s -Exception $_.Exception -Stage 'Apply icon' -IcoPath ([string]$r.IcoPath)) -Force
                 Write-Log "Failed to update '$($s.Name)': $($_.Exception.Message)" 'ERROR' $true
             }
         }
@@ -811,6 +885,8 @@ function Invoke-ApplyPipeline {
                     } else {
                         'The elevated helper did not return a verified result for this shortcut.'
                     }
+                    $failureException = [System.InvalidOperationException]::new([string]$queued.Item.Detail)
+                    $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $failureException -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
                     Write-Log "Elevated update failed for '$($queued.Item.Name)': $($queued.Item.Detail)" 'ERROR' $true
                 }
             }
@@ -820,6 +896,51 @@ function Invoke-ApplyPipeline {
                 $queued.Item.Detail = $_.Exception.Message
             }
             Write-Log "The elevated shortcut batch did not complete: $($_.Exception.Message)" 'ERROR' $true
+        }
+    }
+
+    if ($fileElevationQueue.Count -gt 0) {
+        try {
+            $fileOperations = @(
+                foreach ($queued in $fileElevationQueue) {
+                    [PSCustomObject]@{
+                        Action = [string]$queued.Action
+                        Path = [string]$queued.Path
+                        IcoPath = [string]$queued.IcoPath
+                        TargetPath = [string]$queued.TargetPath
+                        Arguments = [string]$queued.Arguments
+                        WorkingDirectory = [string]$queued.WorkingDirectory
+                    }
+                }
+            )
+            $fileResults = @(Invoke-ElevatedShortcutFileOperations -Operations $fileOperations)
+            foreach ($queued in $fileElevationQueue) {
+                $result = $fileResults | Where-Object {
+                    [string]::Equals([string]$_.Path,[string]$queued.Path,[System.StringComparison]::OrdinalIgnoreCase)
+                } | Select-Object -First 1
+                if ($null -ne $result -and [bool]$result.Success) {
+                    $queued.Item.Status = 'Updated'
+                    $queued.Item.Detail = '-> ' + [System.IO.Path]::GetFileName($queued.IcoPath) + ' (administrator approval)'
+                    Write-Log "Updated protected shortcut with administrator approval: $($queued.Item.Name)" 'OK' $true
+                } else {
+                    $queued.Item.Status = 'Failed'
+                    $queued.Item.Detail = if ($null -ne $result -and -not [string]::IsNullOrWhiteSpace([string]$result.Error)) {
+                        [string]$result.Error
+                    } else {
+                        'The elevated helper did not return a verified result for this shortcut file.'
+                    }
+                    $failureException = [System.InvalidOperationException]::new([string]$queued.Item.Detail)
+                    $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $failureException -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
+                    Write-Log "Elevated shortcut file operation failed for '$($queued.Item.Name)': $($queued.Item.Detail)" 'ERROR' $true
+                }
+            }
+        } catch {
+            foreach ($queued in $fileElevationQueue) {
+                $queued.Item.Status = 'Failed'
+                $queued.Item.Detail = $_.Exception.Message
+                $queued.Item | Add-Member -NotePropertyName FailureDetails -NotePropertyValue (Get-GisFailureDiagnostic -Item $queued.Item -Exception $_.Exception -Stage 'Administrator retry' -IcoPath ([string]$queued.IcoPath)) -Force
+            }
+            Write-Log "The elevated shortcut file batch failed: $($_.Exception.Message)" 'ERROR' $true
         }
     }
 
