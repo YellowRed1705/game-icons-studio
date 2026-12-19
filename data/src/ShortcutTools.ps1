@@ -397,7 +397,7 @@ function Set-ShortcutIcon {
                 throw "Windows did not persist the new icon location. Expected '$fullIco', received '$([string]$verify.IconLocation)'."
             }
             if ($attempt -gt 1) {
-                Write-Log "Shortcut icon update succeeded on retry $attempt/$MaxAttempts: $fullShortcut" 'WARN'
+                Write-Log "Shortcut icon update succeeded on retry $attempt/${MaxAttempts}: $fullShortcut" 'WARN'
             }
             return $true
         } catch {
