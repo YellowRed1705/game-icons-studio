@@ -8,7 +8,7 @@ function Get-GisCurrentVersion {
     if (-not [string]::IsNullOrWhiteSpace([string]$script:GisVersion)) {
         return [string]$script:GisVersion
     }
-    return '6.56'
+    return '6.57'
 }
 
 function Get-GisGitHubJson {
