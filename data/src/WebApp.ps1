@@ -1,7 +1,7 @@
 # ============================================================
 #  WebApp.ps1 (v6.60) - Game Icons Studio browser UI
 #  Single-page app served by WebServer.ps1. Browser-first:
-#  home with 3 big actions -> guided wizard -> live apply.
+#  two primary home actions + expandable tools -> guided wizard -> live apply.
 #  Pure presentation; all real work is in the core modules.
 # ============================================================
 
