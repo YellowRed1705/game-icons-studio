@@ -8,6 +8,16 @@ on:
       - main
     paths:
       - 'CHANGELOG-v*.md'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'CHANGELOG-v*.md'
+      - 'data/src/**'
+      - 'scripts/**'
+      - 'Game Icons Studio.bat'
+      - 'README.md'
+      - '.github/workflows/publish-release.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -96,9 +106,20 @@ jobs:
           SOURCE_BRANCH: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:SOURCE_BRANCH -ne 'main') { throw 'Run the release workflow from the main branch.' }
+          if ($env:EVENT_NAME -ne 'pull_request' -and $env:SOURCE_BRANCH -ne 'main') {
+            throw 'Run the release workflow from the main branch.'
+          }
 
-          if ($env:EVENT_NAME -eq 'push') {
+          if ($env:EVENT_NAME -eq 'pull_request') {
+            git fetch origin main
+            if ($LASTEXITCODE -ne 0) { throw 'Could not fetch main to determine the proposed release changes.' }
+            $changedFiles = @(git diff --name-only origin/main...HEAD)
+            $changelogFiles = @($changedFiles | Where-Object { $_ -match '^CHANGELOG-v\d+\.\d+\.md$' })
+            if ($changelogFiles.Count -ne 1) {
+              throw "A release pull request must contain exactly one version changelog; found $($changelogFiles.Count)."
+            }
+            $version = [regex]::Match($changelogFiles[0], '^CHANGELOG-v(\d+\.\d+)\.md$').Groups[1].Value
+          } elseif ($env:EVENT_NAME -eq 'push') {
             $changedFiles = @(git diff-tree --no-commit-id --name-only -r $env:GITHUB_SHA)
             $changelogFiles = @($changedFiles | Where-Object { $_ -match '^CHANGELOG-v\d+\.\d+\.md$' })
             if ($changelogFiles.Count -ne 1) {
@@ -116,7 +137,6 @@ jobs:
           if (-not [string]::IsNullOrWhiteSpace(($remote | Out-String))) { throw "Tag $tag already exists; choose a new version." }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "Validated release tag $tag"
-
       - name: Build clean release archives
         shell: pwsh
         env:
@@ -125,6 +145,7 @@ jobs:
           .\scripts\Build-Release.ps1 -Version $env:RELEASE_VERSION -RepositoryRoot $env:GITHUB_WORKSPACE -OutputDirectory (Join-Path $env:GITHUB_WORKSPACE 'release-output')
 
       - name: Publish GitHub Release and upload ZIPs
+        if: ${{ github.event_name != 'pull_request' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
