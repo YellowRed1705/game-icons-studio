@@ -309,6 +309,7 @@ function Restore-IconBackupTransaction {
     try { $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
     catch { return @{ ok = $false; error = 'Restore point manifest is unreadable.'; restoredCount = 0; failedCount = 0; failures = @() } }
 
+    $previousRestoredAt = [string]$manifest.RestoredAt
     $restored = 0
     $failures = New-Object System.Collections.Generic.List[string]
     $elevatedRestoreQueue = New-Object System.Collections.Generic.List[object]
@@ -398,7 +399,13 @@ function Restore-IconBackupTransaction {
         }
     }
 
-    $manifest.RestoredAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    if ($failures.Count -eq 0 -and $restored -gt 0) {
+        $manifest.RestoredAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    } else {
+        # A cancelled/failed restore stays available for a retry. Keep an
+        # earlier successful restore timestamp if this is a later retry.
+        $manifest.RestoredAt = $previousRestoredAt
+    }
     $manifest.RestoreResult = [ordered]@{ RestoredCount = $restored; FailedCount = $failures.Count }
     try { Save-IconBackupManifest -TransactionFolder $transactionFolder -Manifest $manifest } catch { }
     if ($restored -gt 0) { try { Update-ExplorerIcons } catch { } }
