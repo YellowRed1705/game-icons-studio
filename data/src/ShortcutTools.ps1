@@ -212,7 +212,7 @@ function Set-ShortcutIcon {
             }
             $null = Set-NativeShellLinkIcon -Path $fullShortcut -IconPath $fullIco -IconIndex 0
             if ($attempt -gt 1) {
-                Write-Log "Unicode Shell Link icon update succeeded on retry $attempt/$MaxAttempts: $fullShortcut" 'WARN'
+                Write-Log "Unicode Shell Link icon update succeeded on retry $attempt/${MaxAttempts}: $fullShortcut" 'WARN'
             }
             return $true
         } catch {
