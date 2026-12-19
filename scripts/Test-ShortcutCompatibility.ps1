@@ -378,6 +378,11 @@ try {
     if (-not $restoreOutcome.ok -or $restoreOutcome.restoredCount -ne 1) {
         throw "Undo did not restore the existing shortcut icon: $($restoreOutcome.message)"
     }
+    $restoredManifestPath = Join-Path $restoreTransaction.Folder 'manifest.json'
+    $restoredManifest = Get-Content -LiteralPath $restoredManifestPath -Raw | ConvertFrom-Json
+    if ($null -eq $restoredManifest.RestoreResult -or $restoredManifest.RestoreResult.RestoredCount -ne 1) {
+        throw 'Undo did not persist the backward-compatible RestoreResult summary.'
+    }
     $restoredLink = $shell.CreateShortcut($restoreLinkPath)
     if ((Get-ShortcutIconPathFromLocation -IconLocation ([string]$restoredLink.IconLocation)) -ine $icoPath) {
         throw 'Undo did not restore the original IconLocation on the existing shortcut.'
