@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Game Icons Studio" width="120">
 
-# Game Icons Studio v6.58
+# Game Icons Studio v6.59
 
 ### From generic icons to a game shelf.
 
@@ -58,7 +58,22 @@ It runs locally on your PC. The interface opens in your web browser, but it is *
 - 🧰 **Icon-cache repair** — help refresh blank or stale icons displayed by Windows.
 - 🎨 **Multiple themes** — Aurora Glass is the default theme, with other themes available.
 
-## What's new in v6.30–v6.58
+## What's new in v6.30–v6.59
+
+<details open>
+<summary><strong>v6.59 — verified, self-replacing updates</strong></summary>
+
+- Checks that the running Main.ps1 and the updater module belong to the same active installation before starting an update.
+- Rejects incomplete upgrade archives and confirms that the packaged Main.ps1 version matches the GitHub release.
+- Installs the launcher, application modules and the updater itself from the same verified release package.
+- Verifies the SHA-256 hash of every copied runtime file and confirms the installed Main.ps1 version before restart.
+- Treats file copying, post-install verification and launch verification as one transaction. If a step fails, restores the previous files and attempts to relaunch the previous installation.
+- Starts the launcher from the canonical application directory and confirms that the resulting PowerShell process is running the expected Main.ps1 path.
+- Adds regression coverage for package version extraction, required updater payloads, transactional installation checks and the self-update contract.
+
+**Updating from v6.58:** open the app and use Home → Check for updates → Install update. No manual ZIP extraction or file replacement is required. The update package replaces SelfUpdate.ps1 and GisUpdateInstaller.ps1 along with the rest of the runtime, so subsequent updates use the strengthened updater.
+
+</details>
 
 <details open>
 <summary><strong>v6.58 — reliable administrator results and self-update recovery</strong></summary>

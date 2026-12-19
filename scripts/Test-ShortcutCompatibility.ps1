@@ -73,10 +73,10 @@ $selfUpdateInstallerText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..
 foreach ($token in @('function Get-InternetShortcutInfo','function Set-InternetShortcutIconFile','function Get-ShortcutLauncherType','function Get-GisFailureDiagnostic','function Save-GisFailureDiagnostics','function Invoke-ElevatedShortcutFileOperations','IconFile','IconIndex=0','-Verb RunAs')) {
     if (-not $shortcutFormatsText.Contains($token)) { throw "Native Internet Shortcut/diagnostic support is missing: $token" }
 }
-foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate','function Resolve-GisInstallationRoot','function Merge-GisLegacyUserData','-LegacyDataRoot')) {
+foreach ($token in @('function Get-GisLatestReleaseInfo','releases/latest','assetDigest','Get-FileHash','Test-GisUpgradeArchive','Start-GisSelfUpdate','function Resolve-GisInstallationRoot','function Merge-GisLegacyUserData','function Get-GisVersionFromMainFile','-LegacyDataRoot')) {
     if (-not $selfUpdateText.Contains($token)) { throw "GitHub self-update verification is missing: $token" }
 }
-foreach ($token in @('LegacyDataRoot','Merge-GisLegacyUserData',"'data\Logs'",'UpdateBackups')) {
+foreach ($token in @('LegacyDataRoot','Merge-GisLegacyUserData','$canonicalDataRoot ''Logs''','SelfUpdate.log','UpdateBackups','function Get-GisProcessForMain','SHA256','function Get-GisFileVersionFromMain','function Start-GisUpdatedApplication','function Restore-GisOperations','Launch verification')) {
     if (-not $selfUpdateInstallerText.Contains($token)) { throw "Legacy data migration/install-root support is missing: $token" }
 }
 if ($shortcutFormatsText -match 'return\s*,\s*\$results' -or
@@ -520,12 +520,21 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.58'
-    if ((Compare-GisVersions -Left '6.58' -Right '6.57') -le 0 -or
-        (Compare-GisVersions -Left '6.58' -Right '6.58') -ne 0) {
+    $script:GisVersion = '6.59'
+    if ((Compare-GisVersions -Left '6.59' -Right '6.57') -le 0 -or
+        (Compare-GisVersions -Left '6.59' -Right '6.59') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.58') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.59') { throw 'The self-updater did not read the current runtime version.' }
+    $versionFixture = Join-Path $testRoot 'Main-version-fixture.ps1'
+    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.59''', (New-Object System.Text.UTF8Encoding($false)))
+    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.59') {
+        throw 'The self-updater could not read the packaged Main.ps1 version.'
+    }
+    [System.IO.File]::WriteAllText($versionFixture, '$script:GisVersion = ''6.58''', (New-Object System.Text.UTF8Encoding($false)))
+    if ((Get-GisVersionFromMainFile -Path $versionFixture) -ne '6.58') {
+        throw 'The self-updater version parser returned an incorrect release version.'
+    }
 
     $diagnosticItem = [PSCustomObject]@{
         Path = (Join-Path $testRoot 'GOG Game.lnk')

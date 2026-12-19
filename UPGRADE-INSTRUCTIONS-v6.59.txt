@@ -1,0 +1,19 @@
+Game Icons Studio v6.59 — Upgrade Instructions
+
+Normal in-app update from v6.58
+1. Open Game Icons Studio from its normal top-level shortcut or Game Icons Studio.bat.
+2. Open Home and select Check for updates.
+3. When v6.59 is found, select Install update.
+4. The application closes. The separate installer waits for it to exit, verifies the release payload, backs up existing runtime files, installs the application and updater, verifies every installed file, and restarts the top-level launcher.
+5. Confirm the application shows v6.59 after it restarts.
+
+No manual ZIP extraction, copying, or replacement of runtime files is required.
+
+Safety and recovery
+- The upgrade archive is checked against its published SHA-256 digest before installation.
+- The installer confirms that the target contains the top-level Game Icons Studio.bat and data\src\Main.ps1.
+- The application, SelfUpdate.ps1 and GisUpdateInstaller.ps1 are installed from the same release payload.
+- Every copied runtime file is SHA-256 verified. If copying or post-install verification fails, the previous runtime is restored from data\UpdateBackups.
+- The installer launches the top-level BAT and checks that the expected data\src\Main.ps1 process starts. If launch verification fails, the previous runtime is restored and a restart is attempted.
+- User libraries, icons, settings, cache and restore points are not part of the upgrade overlay and are not overwritten by the runtime copy.
+- Keep prior update backups until the updated version has been used successfully.
