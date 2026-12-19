@@ -1,0 +1,14 @@
+Game Icons Studio v6.57 — Upgrade Instructions
+
+From v6.56
+- You can use Home > Check for updates. The app checks the latest stable GitHub release, verifies the update archive, then restarts through its separate installer.
+- If the app folder is protected, approve the one Windows administrator prompt. Do not run the whole application as administrator.
+- Manual upgrade is also supported by extracting Game-Icons-Studio-v6.57-Upgrade.zip over the existing application folder after closing the app.
+
+What's fixed
+- Existing .lnk shortcuts are now read and written through the Unicode Windows Shell Link API. This fixes path/name corruption such as Greek Δ and Turkish characters.
+- GOG/Steam/Epic launcher target, arguments and working directory are preserved.
+- Protected shortcut updates and Undo use the same Unicode elevated worker, with exact per-file results instead of a generic failure.
+- Failure reports include the real worker error, launcher type, path and suggested next step.
+
+Your settings, artwork cache, icons, history and restore points are not part of the runtime replacement list. Updated runtime files are backed up under UpdateBackups.

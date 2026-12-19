@@ -1,5 +1,5 @@
 # ============================================================
-#  Main.ps1 - Game Icons Studio (v6.56)
+#  Main.ps1 - Game Icons Studio (v6.57)
 #  Menu: Full Auto | Smart Auto | Manual | Selected Files Only
 #        Revision | Manual Search | Rebuild | Cache
 # ============================================================
@@ -17,13 +17,14 @@ $ScriptDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($ScriptDir)) { $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Root = Split-Path -Parent $ScriptDir
 if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
-$script:GisVersion = '6.56'
+$script:GisVersion = '6.57'
 
 # ---- Load modules (from the src folder) ----
 . (Join-Path $ScriptDir 'Logger.ps1')
 . (Join-Path $ScriptDir 'UiTools.ps1')
 . (Join-Path $ScriptDir 'Settings.ps1')
 . (Join-Path $ScriptDir 'SelfUpdate.ps1')
+. (Join-Path $ScriptDir 'NativeShellLinks.ps1')
 . (Join-Path $ScriptDir 'ShortcutTools.ps1')
 . (Join-Path $ScriptDir 'ShortcutFormats.ps1')
 . (Join-Path $ScriptDir 'SteamGridDB.ps1')
@@ -40,7 +41,7 @@ $script:GisVersion = '6.56'
 function Show-Banner {
     Write-Host ''
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
-    Write-Host '   GAME ICONS STUDIO  v6.56' -ForegroundColor Cyan
+    Write-Host '   GAME ICONS STUDIO  v6.57' -ForegroundColor Cyan
     Write-Host '   Game and app icons, with safe restore history.' -ForegroundColor Gray
     Write-Host '   Find game covers and app icons. Modernize your shortcuts.' -ForegroundColor DarkGray
     Write-Host '  ============================================================' -ForegroundColor DarkCyan

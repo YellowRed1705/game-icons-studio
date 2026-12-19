@@ -63,6 +63,9 @@ if ($webServerText -notmatch 'OnlyNewPaths\.ContainsKey' -or
     throw 'Only-new filtering must cover .lnk, .url, EXE, script and ROM targets.'
 }
 $shortcutToolsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1') -Raw
+$nativeShellLinksText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\NativeShellLinks.ps1') -Raw
+$elevatedWorkerText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ShortcutElevatedWorker.ps1') -Raw
+$mainRuntimeText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\Main.ps1') -Raw
 $iconBackupText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\IconBackup.ps1') -Raw
 $shortcutFormatsText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\ShortcutFormats.ps1') -Raw
 $selfUpdateText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\data\src\SelfUpdate.ps1') -Raw
@@ -85,8 +88,18 @@ foreach ($token in @("'/api/open-logs'","'/api/update-check'","'/api/update-inst
 foreach ($token in @('$elevatedRestoreQueue = New-Object System.Collections.Generic.List[object]','Invoke-ElevatedShortcutIconUpdates -Updates $restoreUpdates','Test-ShortcutAccessDeniedException -Exception $_.Exception')) {
     if (-not $iconBackupText.Contains($token)) { throw "Protected shortcut Undo/Restore elevation is missing: $token" }
 }
-foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','New-Object -ComObject WScript.Shell','FinalReleaseComObject','Windows did not persist the new icon location','function Test-ShortcutAccessDeniedException','function Invoke-ElevatedShortcutIconUpdates','ExpectedIconPath = $expectedIconPath','-Verb RunAs','ACCESS_DENIED:')) {
-    if (-not $shortcutToolsText.Contains($token)) { throw "Reliable shortcut icon writing is missing: $token" }
+foreach ($token in @('for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++)','Set-NativeShellLinkIcon','Get-NativeShellLinkInfo','New-NativeShellLink','function Test-ShortcutAccessDeniedException','function Invoke-ElevatedShortcutIconUpdates','ACCESS_DENIED:')) {
+    if (-not $shortcutToolsText.Contains($token)) { throw "Unicode-safe shortcut icon writing is missing: $token" }
+}
+foreach ($token in @('IShellLinkW','IPersistFileW','000214F9-0000-0000-C000-000000000046','SetIconLocation','persist.Load','persist.Save','StringBuilder','LPWStr')) {
+    if (-not $nativeShellLinksText.Contains($token)) { throw "Native Unicode Shell Link support is missing: $token" }
+}
+foreach ($token in @('UpdateLink','CreateLink','RestoreLink','UrlIcon','Get-NativeShellLinkInfo','Set-NativeShellLinkIcon','Error=$errorText')) {
+    if (-not $elevatedWorkerText.Contains($token)) { throw "Unicode elevated shortcut worker is missing: $token" }
+}
+if ($mainRuntimeText.IndexOf("NativeShellLinks.ps1") -lt 0 -or
+    $mainRuntimeText.IndexOf("NativeShellLinks.ps1") -gt $mainRuntimeText.IndexOf("ShortcutTools.ps1")) {
+    throw 'NativeShellLinks.ps1 must load before ShortcutTools.ps1.'
 }
 
 # Regression: PowerShell 7.7 may throw "Argument types do not match" when
@@ -208,6 +221,7 @@ function Get-SafeFileName {
 }
 
 . (Join-Path $PSScriptRoot '..\data\src\Settings.ps1')
+. (Join-Path $PSScriptRoot '..\data\src\NativeShellLinks.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\WebServer.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutTools.ps1')
 . (Join-Path $PSScriptRoot '..\data\src\ShortcutFormats.ps1')
@@ -315,6 +329,72 @@ try {
         throw 'ICO validator rejected one of the structurally valid test icons.'
     }
 
+    # Regression for Windows Script Host ANSI path corruption: both the
+    # shortcut directory and filename contain non-ASCII Turkish/Greek text.
+    $unicodeFolder = Join-Path $testRoot 'Şehir Δ'
+    New-Item -ItemType Directory -Path $unicodeFolder -Force | Out-Null
+    $unicodeTarget = Join-Path $unicodeFolder 'METAL GEAR SOLID Δ SNAKE EATER.exe'
+    $unicodeShortcut = Join-Path $unicodeFolder 'METAL GEAR SOLID Δ SNAKE EATER.lnk'
+    [System.IO.File]::WriteAllText($unicodeTarget,'unicode test target')
+    $unicodeArguments = '--profile "Kuzey Δ" --save "Şehir"'
+    $unicodeInfo = New-NativeShellLink -ShortcutPath $unicodeShortcut -Target $unicodeTarget -Arguments $unicodeArguments -WorkingDirectory $unicodeFolder -IconPath $icoPath -Description 'Unicode Δ shortcut'
+    $unicodeRead = Get-NativeShellLinkInfo -Path $unicodeShortcut
+    if ([string]$unicodeRead.Target -cne $unicodeTarget -or
+        [string]$unicodeRead.Arguments -cne $unicodeArguments -or
+        [string]$unicodeRead.WorkingDirectory -cne $unicodeFolder -or
+        [string]$unicodeRead.Description -cne 'Unicode Δ shortcut') {
+        throw 'IShellLinkW did not round-trip a shortcut with Unicode path, target and arguments.'
+    }
+    $null = Set-ShortcutIcon -ShortcutPath $unicodeShortcut -IcoPath $icoPath2
+    $unicodeAfter = Get-NativeShellLinkInfo -Path $unicodeShortcut
+    if ([string]$unicodeAfter.Target -cne $unicodeTarget -or
+        [string]$unicodeAfter.Arguments -cne $unicodeArguments -or
+        [string]$unicodeAfter.WorkingDirectory -cne $unicodeFolder -or
+        [string]$unicodeAfter.IconPath -ine $icoPath2) {
+        throw 'Updating a Unicode Shell Link changed its launch command or failed to save the icon.'
+    }
+
+    # GOG-style launcher command with a Unicode shortcut filename/path.
+    $gogUnicodeShortcut = Join-Path $unicodeFolder 'Control Ultimate Edition.lnk'
+    $gogArguments = '/command=runGame /gameId=2049187585 /path="G:\GAMES\Control"'
+    $null = New-NativeShellLink -ShortcutPath $gogUnicodeShortcut -Target 'C:\Program Files\GOG Galaxy\GalaxyClient.exe' -Arguments $gogArguments -WorkingDirectory 'C:\Program Files\GOG Galaxy' -IconPath $icoPath
+    $null = Set-ShortcutIcon -ShortcutPath $gogUnicodeShortcut -IcoPath $icoPath2
+    $gogRead = Get-NativeShellLinkInfo -Path $gogUnicodeShortcut
+    if ([string]$gogRead.Arguments -cne $gogArguments -or [string]$gogRead.IconPath -ine $icoPath2) {
+        throw 'GOG launcher command-line arguments were not preserved by the Unicode Shell Link writer.'
+    }
+
+    # The elevated worker's protocol and per-item reporting are tested without
+    # UAC here; actual elevation is reserved for protected destinations.
+    $workerPayload = Join-Path $unicodeFolder 'elevated-operations.json'
+    $workerResult = Join-Path $unicodeFolder 'elevated-results.json'
+    $workerCreatedLink = Join-Path $unicodeFolder 'Elevated Created Δ.lnk'
+    $workerOperations = @(
+        [PSCustomObject]@{ Action='UpdateLink'; Path=$gogUnicodeShortcut; IcoPath=$icoPath },
+        [PSCustomObject]@{ Action='CreateLink'; Path=$workerCreatedLink; IcoPath=$icoPath2; TargetPath=$unicodeTarget; Arguments=$unicodeArguments; WorkingDirectory=$unicodeFolder },
+        [PSCustomObject]@{ Action='UpdateLink'; Path=(Join-Path $unicodeFolder 'Missing Δ.lnk'); IcoPath=$icoPath }
+    )
+    [System.IO.File]::WriteAllText($workerPayload,(ConvertTo-Json -InputObject $workerOperations -Depth 6 -Compress),(New-Object System.Text.UTF8Encoding($false)))
+    $workerPath = Join-Path $PSScriptRoot '..\data\src\ShortcutElevatedWorker.ps1'
+    $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) { $windowsPowerShell = (Get-Command powershell.exe -ErrorAction Stop).Source }
+    $workerArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $workerPath + '" -PayloadPath "' + $workerPayload + '" -ResultPath "' + $workerResult + '"'
+    $workerProcess = Start-Process -FilePath $windowsPowerShell -ArgumentList $workerArguments -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+    if (-not (Test-Path -LiteralPath $workerResult -PathType Leaf)) { throw "Unicode elevated worker returned no results (exit $($workerProcess.ExitCode))." }
+    $workerResults = @(ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($workerResult,[System.Text.Encoding]::UTF8)))
+    if ($workerResults.Count -ne 3 -or
+        -not [bool]$workerResults[0].Success -or
+        -not [bool]$workerResults[1].Success -or
+        [bool]$workerResults[2].Success -or
+        [string]$workerResults[2].Path -notmatch 'Missing Δ\.lnk' -or
+        [string]$workerResults[2].Error -notmatch 'not found|Load|Shell Link') {
+        throw "Elevated worker did not return per-item Unicode results and real errors: $(ConvertTo-Json -InputObject $workerResults -Depth 6 -Compress)"
+    }
+    $workerCreatedInfo = Get-NativeShellLinkInfo -Path $workerCreatedLink
+    if ([string]$workerCreatedInfo.Target -cne $unicodeTarget -or [string]$workerCreatedInfo.Arguments -cne $unicodeArguments) {
+        throw 'Elevated worker did not create the Unicode Shell Link with the requested launch metadata.'
+    }
+
     $urlFileExists = Test-Path -LiteralPath $urlPath -PathType Leaf
     $urlParsed = Get-InternetShortcutInfo -Path $urlPath
     $urlSchemeAccepted = Test-SupportedLauncherUri -Url ([string]$urlParsed.Url)
@@ -324,12 +404,12 @@ try {
         $foundFiles = ($urlFilesSeen | ForEach-Object { $_.FullName + ' [' + $_.Extension + ']' }) -join '; '
         throw "Internet Shortcut discovery failed. FileExists=$urlFileExists; ParsedUrl='$($urlParsed.Url)'; Scheme='$($urlParsed.Scheme)'; SchemeAccepted=$urlSchemeAccepted; FilesSeen=$($urlFilesSeen.Count) [$foundFiles]; Entries=$($urlEntries.Count); Root='$testRoot'."
     }
-    $script:GisVersion = '6.56'
-    if ((Compare-GisVersions -Left '6.56' -Right '6.55') -le 0 -or
-        (Compare-GisVersions -Left '6.56' -Right '6.56') -ne 0) {
+    $script:GisVersion = '6.57'
+    if ((Compare-GisVersions -Left '6.57' -Right '6.56') -le 0 -or
+        (Compare-GisVersions -Left '6.57' -Right '6.57') -ne 0) {
         throw 'The self-update version comparison returned an incorrect result.'
     }
-    if ((Get-GisCurrentVersion) -ne '6.56') { throw 'The self-updater did not read the current runtime version.' }
+    if ((Get-GisCurrentVersion) -ne '6.57') { throw 'The self-updater did not read the current runtime version.' }
 
     $diagnosticItem = [PSCustomObject]@{
         Path = (Join-Path $testRoot 'GOG Game.lnk')

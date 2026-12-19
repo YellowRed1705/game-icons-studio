@@ -108,7 +108,7 @@ function New-IconBackupTransaction {
         SchemaVersion = 1
         Id = $id
         CreatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-        AppVersion = '6.56'
+        AppVersion = '6.57'
         Label = 'Icon change transaction'
         RestoredAt = ''
         Items = @()
@@ -172,9 +172,8 @@ function New-IconBackupTransaction {
                     $filePaths.Add($targetPath)
                 }
                 if ($shortcutExisted -and -not $isInternetShortcut) {
-                    $wsh = Get-WshShell
-                    $lnk = $wsh.CreateShortcut($targetPath)
-                    $entry.PreviousIconLocation = [string]$lnk.IconLocation
+                    $lnk = Get-NativeShellLinkInfo -Path $targetPath
+                    $entry.PreviousIconLocation = [string]$lnk.IconPath + ',' + [string]$lnk.IconIndex
                 }
 
                 # Generated file/ROM shortcuts are removed by Undo when new.
@@ -335,11 +334,14 @@ function Restore-IconBackupTransaction {
                 $shouldRestoreLink = ([string]$entry.Type -eq 'shortcut') -or [bool]$entry.ShortcutExisted
                 if ($shouldRestoreLink) {
                     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Shortcut no longer exists: $path" }
-                    $wsh = Get-WshShell
-                    $lnk = $wsh.CreateShortcut($path)
                     try {
-                        $lnk.IconLocation = [string]$entry.PreviousIconLocation
-                        $lnk.Save()
+                        $previousLocation = [string]$entry.PreviousIconLocation
+                        $previousIconPath = Get-ShortcutIconPathFromLocation -IconLocation $previousLocation
+                        $previousIconIndex = 0
+                        if ($previousLocation -match ',\s*(-?\d+)\s*$') {
+                            $previousIconIndex = [int]$matches[1]
+                        }
+                        $null = Set-NativeShellLinkIcon -Path $path -IconPath $previousIconPath -IconIndex $previousIconIndex
                     } catch {
                         if ((Test-ShortcutAccessDeniedException -Exception $_.Exception) -and
                             -not (Test-CurrentProcessIsAdministrator)) {
@@ -348,13 +350,9 @@ function Restore-IconBackupTransaction {
                                 IconLocation = [string]$entry.PreviousIconLocation
                                 Name = [string]$entry.Name
                             })
-                            Write-Log "Restore needs administrator access; queued for the one-time batch prompt: $path" 'WARN' $true
+                            Write-Log "Restore needs administrator access; queued for the Unicode worker: $path" 'WARN' $true
                         } else {
                             throw
-                        }
-                    } finally {
-                        if ($null -ne $lnk -and [System.Runtime.InteropServices.Marshal]::IsComObject($lnk)) {
-                            try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($lnk) } catch { }
                         }
                     }
                 }
