@@ -8,7 +8,20 @@ function Get-GisCurrentVersion {
     if (-not [string]::IsNullOrWhiteSpace([string]$script:GisVersion)) {
         return [string]$script:GisVersion
     }
-    return '6.58'
+    return '6.59'
+}
+
+function Get-GisVersionFromMainFile {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Main.ps1 was not found: $Path"
+    }
+    $content = [System.IO.File]::ReadAllText($Path)
+    $match = [regex]::Match($content, '(?m)^\s*\$script:GisVersion\s*=\s*[''"](?<version>\d+\.\d+)[''"]')
+    if (-not $match.Success) {
+        throw "Could not read the application version from Main.ps1: $Path"
+    }
+    return $match.Groups['version'].Value
 }
 
 function Get-GisGitHubJson {
@@ -118,6 +131,7 @@ function Test-GisUpgradeArchive {
     try {
         if ($archive.Entries.Count -eq 0) { throw 'The upgrade ZIP is empty.' }
         $allowedCount = 0
+        $foundPaths = New-Object 'System.Collections.Generic.List[string]'
         foreach ($entry in $archive.Entries) {
             $name = ([string]$entry.FullName).Replace('\','/')
             if ($name.EndsWith('/')) { continue }
@@ -132,8 +146,20 @@ function Test-GisUpgradeArchive {
                 $name -match '^UPGRADE-INSTRUCTIONS-v\d+\.\d+\.txt$'
             if (-not $allowed) { throw "The upgrade archive contains an unexpected file: $name" }
             $allowedCount++
+            $foundPaths.Add($name)
         }
         if ($allowedCount -lt 5) { throw 'The upgrade ZIP is missing required runtime files.' }
+        foreach ($requiredPath in @(
+            'Game Icons Studio.bat',
+            'data/src/Main.ps1',
+            'data/src/SelfUpdate.ps1',
+            'data/src/GisUpdateInstaller.ps1',
+            'data/src/Logger.ps1'
+        )) {
+            if (-not $foundPaths.Contains($requiredPath)) {
+                throw "The upgrade ZIP is missing a required self-update file: $requiredPath"
+            }
+        }
     } finally {
         $archive.Dispose()
     }
@@ -301,9 +327,25 @@ function Start-GisSelfUpdate {
     # Main.ps1's Root parameter is the app's data directory (app\data),
     # while archive entries are relative to the installation directory (app).
     $dataRoot = [System.IO.Path]::GetFullPath($Root)
+    $activeMain = [System.IO.Path]::GetFullPath((Join-Path $dataRoot 'src\Main.ps1'))
+    $moduleMain = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'Main.ps1'))
+    if (-not [string]::Equals($activeMain,$moduleMain,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "The updater module and active Main.ps1 do not belong to the same installation. Active='$activeMain'; module='$moduleMain'."
+    }
+
     $installRoot = Resolve-GisInstallationRoot -DataRoot $dataRoot
+    $launcher = Join-Path $installRoot 'Game Icons Studio.bat'
+    $canonicalMain = Join-Path $installRoot 'data\src\Main.ps1'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $canonicalMain -PathType Leaf)) {
+        throw "The canonical installation is incomplete: $installRoot"
+    }
 
     $currentVersion = Get-GisCurrentVersion
+    $activeFileVersion = Get-GisVersionFromMainFile -Path $activeMain
+    if ($activeFileVersion -ne $currentVersion) {
+        throw "The running version ($currentVersion) does not match the active Main.ps1 ($activeFileVersion). Refusing to update a mismatched installation."
+    }
     $latest = Get-GisLatestReleaseInfo -CurrentVersion $currentVersion
     if (-not $latest.updateAvailable) { throw "This installation is already current (v$currentVersion)." }
     if ([string]$latest.latestVersion -ne [string]$RequestedVersion) {
@@ -331,6 +373,19 @@ function Start-GisSelfUpdate {
         $stageFolder = Join-Path $tempFolder 'staged'
         New-Item -ItemType Directory -Path $stageFolder -Force | Out-Null
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath,$stageFolder)
+
+        $stagedMain = Join-Path $stageFolder 'data\src\Main.ps1'
+        $stagedUpdater = Join-Path $stageFolder 'data\src\SelfUpdate.ps1'
+        $stagedInstaller = Join-Path $stageFolder 'data\src\GisUpdateInstaller.ps1'
+        foreach ($requiredFile in @($stagedMain,$stagedUpdater,$stagedInstaller,(Join-Path $stageFolder 'Game Icons Studio.bat'))) {
+            if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {
+                throw "The update package is incomplete. Missing: $requiredFile"
+            }
+        }
+        $packageVersion = Get-GisVersionFromMainFile -Path $stagedMain
+        if ($packageVersion -ne [string]$latest.latestVersion) {
+            throw "The update package version ($packageVersion) does not match the GitHub release ($($latest.latestVersion))."
+        }
 
         $installerSource = Join-Path $PSScriptRoot 'GisUpdateInstaller.ps1'
         if (-not (Test-Path -LiteralPath $installerSource -PathType Leaf)) { throw 'The bundled self-update installer is missing from this version.' }
