@@ -1,0 +1,21 @@
+Game Icons Studio v6.58 — Upgrade Instructions
+
+IMPORTANT — one-time recovery from v6.57
+The v6.57 in-app updater used the data directory as though it were the installation directory. This could create a second app/data/data folder and start the nested copy.
+
+To install v6.58 safely:
+1. Close Game Icons Studio completely.
+2. Download Game-Icons-Studio-v6.58-Upgrade.zip.
+3. Extract the ZIP into the TOP-LEVEL Game-Icons-Studio folder — the folder that contains the original Game Icons Studio.bat. Do not extract it into the data folder. Allow Windows to overwrite runtime files.
+4. Start the top-level Game Icons Studio.bat (not the duplicate BAT inside data, if one exists).
+5. On first launch, v6.58 detects the old data/data folder and merges missing Icons, Cache, Logs, Backups, UpdateBackups and known settings into the correct data folder. If the nested settings are newer, the previous settings are backed up first.
+6. Check several game icons, your settings and Undo / Restore history. Keep data/data until you have verified everything. The old nested folder is deliberately not deleted.
+
+Do not use v6.57's Home > Check for updates to install v6.58. After v6.58 is running from the top-level folder, future in-app updates use the corrected installation-root logic.
+
+Normal installations that do not have data/data can install the upgrade ZIP into the top-level app folder as usual.
+
+Technical changes
+- Protected shortcut and Undo results are returned as flat, per-file objects and matched by exact shortcut path.
+- The update installer targets the app folder containing Game Icons Studio.bat.
+- Logs and update backups stay under data/Logs and data/UpdateBackups.

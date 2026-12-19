@@ -1,5 +1,5 @@
 # ============================================================
-#  Main.ps1 - Game Icons Studio (v6.57)
+#  Main.ps1 - Game Icons Studio (v6.58)
 #  Menu: Full Auto | Smart Auto | Manual | Selected Files Only
 #        Revision | Manual Search | Rebuild | Cache
 # ============================================================
@@ -17,7 +17,7 @@ $ScriptDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($ScriptDir)) { $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Root = Split-Path -Parent $ScriptDir
 if ([string]::IsNullOrWhiteSpace($Root)) { $Root = $ScriptDir }
-$script:GisVersion = '6.57'
+$script:GisVersion = '6.58'
 
 # ---- Load modules (from the src folder) ----
 . (Join-Path $ScriptDir 'Logger.ps1')
@@ -38,10 +38,43 @@ $script:GisVersion = '6.57'
 . (Join-Path $ScriptDir 'WebServer.ps1')
 . (Join-Path $ScriptDir 'WebApp.ps1')
 
+# Recover user data from the duplicate data\data folder created by the v6.57
+# in-app updater. Only run when both markers prove a nested app was installed.
+# The migration copies missing files, preserves overwritten settings in
+# UpdateBackups, and leaves the old nested folder untouched as a safety copy.
+$legacyNestedDataRoot = Join-Path $Root 'data'
+$legacyNestedLauncher = Join-Path $Root 'Game Icons Studio.bat'
+$legacyNestedMain = Join-Path $legacyNestedDataRoot 'src\Main.ps1'
+$migrationMarker = Join-Path $Root 'Logs\Nested-v6.57-Data-Migration.json'
+if ((Test-Path -LiteralPath $legacyNestedLauncher -PathType Leaf) -and
+    (Test-Path -LiteralPath $legacyNestedMain -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $migrationMarker -PathType Leaf)) {
+    try {
+        $migrationResult = Merge-GisLegacyUserData -LegacyDataRoot $legacyNestedDataRoot -DestinationDataRoot $Root
+        $migrationRecord = [ordered]@{
+            AppVersion = '6.58'
+            MigratedAt = (Get-Date).ToString('o')
+            Source = [string]$migrationResult.Source
+            Destination = [string]$migrationResult.Destination
+            CopiedFiles = [int]$migrationResult.CopiedFiles
+            UpdatedSettings = [int]$migrationResult.UpdatedSettings
+            SourcePreserved = $true
+        }
+        $markerDirectory = Split-Path -Parent $migrationMarker
+        if (-not (Test-Path -LiteralPath $markerDirectory -PathType Container)) {
+            New-Item -ItemType Directory -Path $markerDirectory -Force -ErrorAction Stop | Out-Null
+        }
+        [System.IO.File]::WriteAllText($migrationMarker,(ConvertTo-Json -InputObject $migrationRecord -Depth 5),(New-Object System.Text.UTF8Encoding($false)))
+        Write-Log "Recovered nested v6.57 data into the active data folder. Copied files=$($migrationResult.CopiedFiles); updated settings=$($migrationResult.UpdatedSettings). Original source preserved at '$legacyNestedDataRoot'." 'WARN' $true
+    } catch {
+        Write-Log "Automatic recovery of nested v6.57 user data failed. The original files remain untouched at '$legacyNestedDataRoot'. $($_.Exception.Message)" 'ERROR' $true
+    }
+}
+
 function Show-Banner {
     Write-Host ''
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
-    Write-Host '   GAME ICONS STUDIO  v6.57' -ForegroundColor Cyan
+    Write-Host '   GAME ICONS STUDIO  v6.58' -ForegroundColor Cyan
     Write-Host '   Game and app icons, with safe restore history.' -ForegroundColor Gray
     Write-Host '   Find game covers and app icons. Modernize your shortcuts.' -ForegroundColor DarkGray
     Write-Host '  ============================================================' -ForegroundColor DarkCyan
