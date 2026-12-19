@@ -140,7 +140,6 @@ namespace GIS
                 var before = ReadFrom(link, path);
                 Check(link.SetIconLocation(iconPath, iconIndex), "IShellLinkW.SetIconLocation", path);
                 Check(persist.Save(path, true), "IPersistFile.Save", path);
-                Check(persist.SaveCompleted(path), "IPersistFile.SaveCompleted", path);
 
                 var after = ReadFrom(link, path);
                 if (!String.Equals(before.Target, after.Target, StringComparison.Ordinal) ||
@@ -185,7 +184,6 @@ namespace GIS
                 Check(link.SetShowCmd(windowStyle), "IShellLinkW.SetShowCmd", shortcutPath);
                 Check(link.SetIconLocation(iconPath, iconIndex), "IShellLinkW.SetIconLocation", shortcutPath);
                 Check(persist.Save(shortcutPath, true), "IPersistFile.Save(new link)", shortcutPath);
-                Check(persist.SaveCompleted(shortcutPath), "IPersistFile.SaveCompleted", shortcutPath);
             }
             finally
             {
